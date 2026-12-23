@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c2620">
+  <title data-page-title="donorPortalTitle">بوابة المتبرع — فريق المسلم أخو المسلم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script defer src="/js/translations.js"></script>
+  <script defer src="/js/components.js"></script>
+  <script defer src="/js/app.js"></script>
+  <script defer src="/js/donor.js"></script>
+</head>
+<body>
+  <mbt-header active="donor" mode="dashboard"></mbt-header>
+
+  <main id="main-content" class="container dashboard">
+    <section class="dashboard-identity">
+      <div class="dashboard-logo-frame">
+        <img src="/images/team-logo.webp" class="dashboard-team-logo" alt="شعار فريق المسلم أخو المسلم" width="80" height="80">
+      </div>
+      <div class="dashboard-identity-copy">
+        <h1 data-i18n="donorPortalTitle">بوابة المتبرع</h1>
+        <p class="muted" id="welcome">مرحبًا بك</p>
+      </div>
+    </section>
+
+    <div class="stats">
+      <div class="stat finance-stat">
+        <span data-i18n="donorTotalCount">إجمالي تبرعاتي</span>
+        <strong id="donorTotalCount">0</strong>
+      </div>
+      <div class="stat">
+        <span data-i18n="donorApprovedCount">التبرعات المقبولة</span>
+        <strong id="donorApprovedCount">0</strong>
+      </div>
+      <div class="stat">
+        <span data-i18n="donorPendingCount">قيد المراجعة</span>
+        <strong id="donorPendingCount">0</strong>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 data-i18n="sendDonation">إرسال تبرع للمراجعة</h2>
+      <div id="message" hidden></div>
+
+      <div style="margin-bottom:16px">
+        <small class="muted" data-i18n="quickAmountLabel">مبالغ سريعة:</small>
+        <div class="amount-chips" id="donorAmountChips" role="group" aria-label="Quick amounts">
+          <button type="button" class="amount-chip" data-quick-amount="50" dir="ltr">50</button>
+          <button type="button" class="amount-chip" data-quick-amount="100" dir="ltr">100</button>
+          <button type="button" class="amount-chip" data-quick-amount="250" dir="ltr">250</button>
+          <button type="button" class="amount-chip" data-quick-amount="500" dir="ltr">500</button>
+          <button type="button" class="amount-chip" data-quick-amount="1000" dir="ltr">1000</button>
+        </div>
+      </div>
+
+      <form id="donationForm">
+        <div class="form-grid">
+          <div>
+            <label for="campaignId" data-i18n="selectCampaign">الحملة (اختياري)</label>
+            <select id="campaignId">
+              <option value="" data-i18n="noCampaign">تبرع عام غير مرتبط بحملة</option>
+            </select>
+          </div>
+          <div>
+            <label for="amount" data-i18n="amount">المبلغ</label>
+            <input id="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+          </div>
+          <div>
+            <label for="currency" data-i18n="currency">العملة</label>
+            <select id="currency">
+              <option value="TRY">TRY — Turkish lira / ليرة تركية</option>
+              <option value="USD">USD — US dollar / دولار</option>
+              <option value="EUR">EUR — Euro / يورو</option>
+            </select>
+          </div>
+          <div>
+            <label for="paymentMethod" data-i18n="paymentMethod">طريقة الدفع</label>
+            <select id="paymentMethod">
+              <option value="bank_transfer" data-i18n="bankTransfer">تحويل بنكي</option>
+              <option value="cash" data-i18n="cash">نقدًا</option>
+              <option value="other" data-i18n="other">أخرى</option>
+            </select>
+          </div>
+          <div>
+            <label for="paymentReference" data-i18n="reference">مرجع الدفع (اختياري)</label>
+            <input id="paymentReference" maxlength="120">
+          </div>
+        </div>
+        <label for="note" data-i18n="note">ملاحظة (اختياري)</label>
+        <textarea id="note" maxlength="500"></textarea>
+        <div class="form-actions">
+          <button class="btn dark" type="submit" data-i18n="submitDonation">إرسال التبرع</button>
+        </div>
+      </form>
+    </div>
+
+    <section class="section">
+      <div class="table-toolbar">
+        <h2 style="margin:0" data-i18n="myDonations">سجل تبرعاتي</h2>
+        <div class="filter-pills" id="donorStatusFilters" role="group" aria-label="Filter my donations">
+          <button type="button" class="filter-pill active" data-status-filter="all" data-i18n="filterAll">الكل</button>
+          <button type="button" class="filter-pill" data-status-filter="approved" data-i18n="approved">مقبول</button>
+          <button type="button" class="filter-pill" data-status-filter="pending" data-i18n="pending">قيد المراجعة</button>
+          <button type="button" class="filter-pill" data-status-filter="rejected" data-i18n="rejected">مرفوض</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="number">رقم</th>
+              <th data-i18n="campaigns">الحملة</th>
+              <th data-i18n="amount">المبلغ</th>
+              <th data-i18n="method">طريقة الدفع</th>
+              <th data-i18n="status">الحالة</th>
+              <th data-i18n="date">التاريخ</th>
+            </tr>
+          </thead>
+          <tbody id="donationsBody">
+            <tr>
+              <td colspan="6" class="muted" data-i18n="loading">جارٍ التحميل...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <mbt-footer></mbt-footer>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c2620">
+  <title data-page-title="campaigns">الحملات — فريق المسلم أخو المسلم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script defer src="/js/translations.js"></script>
+  <script defer src="/js/components.js"></script>
+  <script defer src="/js/app.js"></script>
+  <script defer src="/js/campaigns.js"></script>
+</head>
+<body>
+  <mbt-header active="campaigns" mode="public"></mbt-header>
+
+  <main id="main-content">
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow" data-i18n="campaigns">الحملات</p>
+        <h1 data-i18n="campaignsTitle">حملاتنا الحالية</h1>
+        <p data-i18n="campaignsIntro">اختر المجال الذي ترغب في دعمه، وتابع تقدم الحملة بشفافية.</p>
+      </div>
+    </section>
+
+    <section class="section container">
+      <div class="campaigns-toolbar">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="campaignSearch" type="search" data-i18n-placeholder="searchCampaignsPlaceholder" placeholder="ابحث عن حملة...">
+        </div>
+
+        <div class="filter-pills" id="campaignFilters" role="group" aria-label="Campaign status filter">
+          <button type="button" class="filter-pill active" data-filter="all" data-i18n="filterAll">الكل</button>
+          <button type="button" class="filter-pill" data-filter="active" data-i18n="campaignActive">نشطة</button>
+          <button type="button" class="filter-pill" data-filter="completed" data-i18n="campaignCompleted">مكتملة</button>
+        </div>
+
+        <select id="campaignSort" class="sort-select" aria-label="Sort campaigns">
+          <option value="newest" data-i18n="sortNewest">الأحدث</option>
+          <option value="funded" data-i18n="sortMostFunded">الأكثر دعمًا</option>
+          <option value="progress" data-i18n="sortClosestGoal">الأقرب للهدف</option>
+        </select>
+      </div>
+
+      <div id="campaignList" class="campaign-grid">
+        <div class="skeleton-card"><div class="skeleton-media"></div><div class="skeleton-body"><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton-media"></div><div class="skeleton-body"><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton-media"></div><div class="skeleton-body"><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div></div>
+      </div>
+    </section>
+  </main>
+
+  <mbt-footer active="campaigns"></mbt-footer>
+</body>
+</html>

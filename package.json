@@ -1,0 +1,19 @@
+{
+  "name": "muslim-brother-team",
+  "version": "1.0.0",
+  "description": "Charity team donation and aid management web application",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js",
+    "admin:create": "node scripts/create-admin.js"
+  },
+  "type": "commonjs",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.8.1",
+    "express": "^5.1.0",
+    "express-session": "^1.18.1"
+  }
+}

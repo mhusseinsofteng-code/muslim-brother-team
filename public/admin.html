@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c2620">
+  <title data-page-title="adminTitle">لوحة الإدارة — فريق المسلم أخو المسلم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script defer src="/js/translations.js"></script>
+  <script defer src="/js/components.js"></script>
+  <script defer src="/js/app.js"></script>
+  <script defer src="/js/admin.js"></script>
+</head>
+<body>
+  <mbt-header active="admin" mode="dashboard"></mbt-header>
+
+  <main id="main-content" class="container dashboard">
+    <section class="dashboard-identity">
+      <div class="dashboard-logo-frame">
+        <img src="/images/team-logo.webp" class="dashboard-team-logo" alt="شعار فريق المسلم أخو المسلم" width="80" height="80">
+      </div>
+      <div class="dashboard-identity-copy">
+        <h1 data-i18n="adminTitle">لوحة الإدارة</h1>
+        <p class="muted" data-i18n="adminSubtitle">مراجعة التبرعات الواردة</p>
+      </div>
+    </section>
+
+    <div id="message" hidden></div>
+
+    <nav class="admin-jump-nav" aria-label="Dashboard sections">
+      <a href="#sec-overview" data-i18n="navOverview">النظرة العامة</a>
+      <a href="#sec-donations" data-i18n="navDonations">التبرعات</a>
+      <a href="#sec-campaigns" data-i18n="navCampaigns">الحملات</a>
+      <a href="#sec-users" data-i18n="navUsers">المستخدمون</a>
+      <a href="#sec-messages" data-i18n="navMessages">الرسائل</a>
+      <a href="#sec-metrics" data-i18n="navMetrics">مؤشرات الأثر</a>
+    </nav>
+
+    <div class="stats" id="sec-overview">
+      <div class="stat finance-stat">
+        <span data-i18n="approvedUsdTotal">إجمالي المقبول بالدولار</span>
+        <strong id="approvedUsd" dir="ltr">$0.00</strong>
+      </div>
+      <div class="stat">
+        <span data-i18n="totalDonations">عدد التبرعات</span>
+        <strong id="total">—</strong>
+      </div>
+      <div class="stat">
+        <span data-i18n="pendingDonations">قيد المراجعة</span>
+        <strong id="pending">—</strong>
+      </div>
+      <div class="stat">
+        <span data-i18n="accountCount">عدد الحسابات</span>
+        <strong id="users">—</strong>
+      </div>
+      <div class="stat">
+        <span data-i18n="campaignCount">الحملات المنشورة</span>
+        <strong id="campaignCount">—</strong>
+      </div>
+    </div>
+
+    <section class="user-management panel" id="sec-users">
+      <h2 data-i18n="usersTitle">إدارة المستخدمين</h2>
+      <p class="muted" data-i18n="usersHint">عرض الحسابات وتعديل الأدوار وإيقاف الحسابات عند الحاجة. لا يمكن تغيير صلاحيات المدير من هنا.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="number">رقم</th>
+              <th data-i18n="fullName">الاسم</th>
+              <th data-i18n="email">البريد الإلكتروني</th>
+              <th data-i18n="userRole">الصلاحية</th>
+              <th data-i18n="accountStatus">حالة الحساب</th>
+              <th data-i18n="createdAt">تاريخ الإنشاء</th>
+              <th data-i18n="action">إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="usersBody">
+            <tr>
+              <td colspan="7" class="muted" data-i18n="loading">جارٍ التحميل...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel admin-campaigns" id="sec-metrics">
+      <h2 data-i18n="impactMetricsAdmin">إحصائيات الأثر الموثقة</h2>
+      <p class="muted" data-i18n="impactMetricsHint">أدخل الأرقام التي تم التحقق منها فقط. اترك الحقل فارغًا لإخفائه عن العامة.</p>
+
+      <form id="impactMetricsForm" class="campaign-admin-form">
+        <div>
+          <label for="familiesSupported" data-i18n="familiesLabel">الأسر المستفيدة</label>
+          <input id="familiesSupported" type="number" min="0" step="1" inputmode="numeric">
+        </div>
+        <div>
+          <label for="volunteersCount" data-i18n="volunteersLabel">المتطوعون</label>
+          <input id="volunteersCount" type="number" min="0" step="1" inputmode="numeric">
+        </div>
+        <div>
+          <label for="projectsCompleted" data-i18n="projectsLabel">المشاريع المكتملة</label>
+          <input id="projectsCompleted" type="number" min="0" step="1" inputmode="numeric">
+        </div>
+        <div>
+          <button class="btn dark" type="submit" data-i18n="saveMetrics">حفظ الإحصائيات</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel admin-campaigns" id="sec-campaigns">
+      <h2 data-i18n="campaignAdmin">إدارة الحملات</h2>
+
+      <form id="campaignForm" class="campaign-admin-form">
+        <input type="hidden" id="campaignEditId">
+
+        <div>
+          <label for="campaignTitle" data-i18n="campaignTitle">اسم الحملة</label>
+          <input id="campaignTitle" maxlength="120" required>
+        </div>
+
+        <div>
+          <label for="campaignTarget" data-i18n="campaignTarget">الهدف بالدولار الأمريكي</label>
+          <input id="campaignTarget" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+        </div>
+
+        <div class="wide">
+          <label for="campaignDescription" data-i18n="campaignDescription">وصف الحملة</label>
+          <textarea id="campaignDescription" maxlength="2000" required></textarea>
+        </div>
+
+        <div>
+          <label for="campaignImage" data-i18n="campaignImage">رابط صورة اختياري</label>
+          <input id="campaignImage" type="text" placeholder="https://... أو /images/photo.webp">
+        </div>
+
+        <div>
+          <label for="campaignStart" data-i18n="campaignStart">تاريخ البداية</label>
+          <input id="campaignStart" type="text" placeholder="00/00/0000" inputmode="numeric" maxlength="10" autocomplete="off" required>
+        </div>
+
+        <div>
+          <label for="campaignEnd" data-i18n="campaignEnd">تاريخ النهاية</label>
+          <input id="campaignEnd" type="text" placeholder="00/00/0000" inputmode="numeric" maxlength="10" autocomplete="off">
+        </div>
+
+        <div>
+          <label for="campaignStatus" data-i18n="campaignStatus">الحالة</label>
+          <select id="campaignStatus">
+            <option value="draft" data-i18n="campaignDraft">مسودة</option>
+            <option value="active" data-i18n="campaignActive">نشطة</option>
+            <option value="completed" data-i18n="campaignCompleted">مكتملة</option>
+            <option value="archived" data-i18n="campaignArchived">مؤرشفة</option>
+          </select>
+        </div>
+
+        <div class="wide form-actions">
+          <button class="btn dark" type="submit" data-i18n="campaignCreate" id="campaignSubmit">إضافة حملة</button>
+          <button class="btn ghost" type="button" id="campaignCancel" hidden>إلغاء</button>
+        </div>
+      </form>
+
+      <div id="campaignAdminList" style="margin-top:22px"></div>
+    </section>
+
+    <section class="panel finance-panel">
+      <h2 data-i18n="monthlyFinance">التبرعات المقبولة شهريًا (USD)</h2>
+      <div id="monthlyChart" class="monthly-chart">
+        <p class="muted" data-i18n="loading">جارٍ التحميل...</p>
+      </div>
+      <p id="financeNotice" class="notice" hidden></p>
+    </section>
+
+    <section class="panel admin-campaigns" id="sec-messages">
+      <h2 data-i18n="contactMessagesTitle">رسائل التواصل الواردة</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="messageName">الاسم</th>
+              <th data-i18n="messageEmail">البريد الإلكتروني</th>
+              <th data-i18n="messageBody">رسالتك</th>
+              <th data-i18n="date">التاريخ</th>
+              <th data-i18n="status">الحالة</th>
+              <th data-i18n="action">إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="messagesBody">
+            <tr>
+              <td colspan="6" class="muted" data-i18n="loading">جارٍ التحميل...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="sec-donations">
+      <div class="table-toolbar">
+        <h2 style="margin:0" data-i18n="donationLog">سجل التبرعات</h2>
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="adminDonationSearch" type="search" data-i18n-placeholder="searchDonationsPlaceholder" placeholder="ابحث باسم المتبرع أو البريد أو الحملة...">
+        </div>
+        <div class="filter-pills" id="adminDonationFilters" role="group" aria-label="Filter donations">
+          <button type="button" class="filter-pill active" data-admin-filter="all" data-i18n="filterAll">الكل</button>
+          <button type="button" class="filter-pill" data-admin-filter="pending" data-i18n="pending">قيد المراجعة</button>
+          <button type="button" class="filter-pill" data-admin-filter="approved" data-i18n="approved">مقبول</button>
+          <button type="button" class="filter-pill" data-admin-filter="rejected" data-i18n="rejected">مرفوض</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="number">رقم</th>
+              <th data-i18n="donor">المتبرع</th>
+              <th data-i18n="campaigns">الحملة</th>
+              <th data-i18n="email">البريد الإلكتروني</th>
+              <th data-i18n="amount">المبلغ الأصلي</th>
+              <th data-i18n="usdEquivalent">المعادل بالدولار</th>
+              <th data-i18n="method">الطريقة</th>
+              <th data-i18n="reference">مرجع الدفع</th>
+              <th data-i18n="date">التاريخ</th>
+              <th data-i18n="status">الحالة</th>
+              <th data-i18n="action">إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="donationsBody">
+            <tr>
+              <td colspan="11" class="muted" data-i18n="loading">جارٍ التحميل...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <mbt-footer></mbt-footer>
+</body>
+</html>

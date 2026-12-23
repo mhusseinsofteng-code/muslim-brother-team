@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c2620">
+  <title data-page-title="contact">تواصل معنا — فريق المسلم أخو المسلم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script defer src="/js/translations.js"></script>
+  <script defer src="/js/components.js"></script>
+  <script defer src="/js/app.js"></script>
+  <script defer src="/js/contact.js"></script>
+</head>
+<body>
+  <mbt-header active="contact" mode="public"></mbt-header>
+
+  <main id="main-content">
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow" data-i18n="contactTitle">معلومات التواصل</p>
+        <h1 data-i18n="contactPageTitle">تواصل معنا</h1>
+        <p data-i18n="contactIntro">يسعدنا استقبال استفساراتكم ورسائلكم.</p>
+      </div>
+    </section>
+
+    <section class="section container">
+      <div class="contact-layout">
+        <div class="panel">
+          <h2 data-i18n="contactFormTitle">أرسل لنا رسالة</h2>
+          <div id="contactFeedback" hidden></div>
+          <form id="contactForm">
+            <label for="contactName" data-i18n="messageName">الاسم</label>
+            <input id="contactName" type="text" minlength="2" maxlength="100" required autocomplete="name" data-i18n-placeholder="fullNamePlaceholder" placeholder="أدخل اسمك الكامل">
+
+            <label for="contactEmail" data-i18n="messageEmail">البريد الإلكتروني</label>
+            <input id="contactEmail" type="email" maxlength="160" required autocomplete="email" data-i18n-placeholder="emailPlaceholder" placeholder="أدخل بريدك الإلكتروني">
+
+            <label for="contactMessage" data-i18n="messageBody">رسالتك</label>
+            <textarea id="contactMessage" minlength="10" maxlength="2000" required></textarea>
+
+            <div class="form-actions">
+              <button type="submit" class="btn dark" data-i18n="sendMessage">إرسال الرسالة</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="contact-panel">
+          <h2 data-i18n="contactTitle">معلومات التواصل</h2>
+          <p class="notice" data-i18n="contactDemoWarning">بيانات التواصل الحالية أمثلة مؤقتة ويجب استبدالها بقنوات الفريق الرسمية قبل النشر.</p>
+          <div class="contact-grid">
+            <div class="contact-item">
+              <strong data-i18n="contactEmail">البريد الإلكتروني:</strong>
+              <span class="muted">info@muslimbrother.org</span>
+            </div>
+            <div class="contact-item">
+              <strong data-i18n="contactPhone">الهاتف:</strong>
+              <span class="muted" dir="ltr">+90 (000) 000 00 00</span>
+            </div>
+            <div class="contact-item">
+              <strong data-i18n="contactLocation">الموقع:</strong>
+              <span class="muted" data-i18n="demoLocation">عنوان تجريبي — يحدد لاحقًا</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <mbt-footer active="contact"></mbt-footer>
+</body>
+</html>

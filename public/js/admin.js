@@ -1,0 +1,631 @@
+/**
+ * Administrator Dashboard Controller
+ * Clean, readable multi-line implementation using custom <mbt-modal> dialogs
+ * and accessible toast feedback (zero browser prompt()/confirm() popups).
+ */
+
+function statusText(status) {
+  return t(status === 'approved' ? 'approved' : status === 'rejected' ? 'rejected' : 'pending');
+}
+
+function paymentMethodText(method) {
+  return t(method === 'bank_transfer' ? 'bankTransfer' : method === 'cash' ? 'cash' : 'other');
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[ch]));
+}
+
+function campaignStatusText(status) {
+  const map = {
+    draft: 'campaignDraft',
+    active: 'campaignActive',
+    completed: 'campaignCompleted',
+    archived: 'campaignArchived'
+  };
+  return t(map[status] || 'campaignDraft');
+}
+
+const userUiText = {
+  ar: {
+    donor: 'متبرع',
+    team_member: 'عضو فريق',
+    admin: 'مدير',
+    active: 'نشط',
+    inactive: 'معطّل',
+    activate: 'تفعيل',
+    deactivate: 'تعطيل',
+    usersError: 'تعذر تحميل المستخدمين.',
+    roleSaved: 'تم تحديث الصلاحية.',
+    statusSaved: 'تم تحديث حالة الحساب.',
+    adminProtected: 'مدير (محمي)',
+    confirmDeactivate: 'هل تريد تعطيل هذا الحساب؟',
+    confirmActivate: 'هل تريد تفعيل هذا الحساب؟'
+  },
+  tr: {
+    donor: 'Bağışçı',
+    team_member: 'Ekip üyesi',
+    admin: 'Yönetici',
+    active: 'Aktif',
+    inactive: 'Devre dışı',
+    activate: 'Etkinleştir',
+    deactivate: 'Devre dışı bırak',
+    usersError: 'Kullanıcılar yüklenemedi.',
+    roleSaved: 'Rol güncellendi.',
+    statusSaved: 'Hesap durumu güncellendi.',
+    adminProtected: 'Yönetici (korumalı)',
+    confirmDeactivate: 'Bu hesabı devre dışı bırakmak istiyor musunuz?',
+    confirmActivate: 'Bu hesabı etkinleştirmek istiyor musunuz?'
+  },
+  en: {
+    donor: 'Donor',
+    team_member: 'Team member',
+    admin: 'Administrator',
+    active: 'Active',
+    inactive: 'Disabled',
+    activate: 'Activate',
+    deactivate: 'Deactivate',
+    usersError: 'Could not load users.',
+    roleSaved: 'Role updated.',
+    statusSaved: 'Account status updated.',
+    adminProtected: 'Administrator (protected)',
+    confirmDeactivate: 'Deactivate this account?',
+    confirmActivate: 'Activate this account?'
+  }
+};
+
+function userText(key) {
+  const lang = localStorage.getItem('mbt-language') || 'ar';
+  return userUiText[lang]?.[key] || userUiText.ar[key] || key;
+}
+
+let cachedAdminDonations = [];
+let adminDonationStatusFilter = 'all';
+let adminDonationQuery = '';
+
+function renderAdminDonationsTable() {
+  const body = document.getElementById('donationsBody');
+  if (!body) return;
+  body.innerHTML = '';
+
+  const q = adminDonationQuery.trim().toLowerCase();
+  const rows = cachedAdminDonations.filter(d => {
+    const matchesStatus = adminDonationStatusFilter === 'all' || d.status === adminDonationStatusFilter;
+    const matchesQuery = !q ||
+      (d.full_name || '').toLowerCase().includes(q) ||
+      (d.email || '').toLowerCase().includes(q) ||
+      (d.campaign_title || '').toLowerCase().includes(q) ||
+      (d.payment_reference || '').toLowerCase().includes(q);
+    return matchesStatus && matchesQuery;
+  });
+
+  if (!rows.length) {
+    body.innerHTML = `<tr><td colspan="11" class="muted">${escapeHtml(t('noDonations'))}</td></tr>`;
+    return;
+  }
+
+  const lang = localStorage.getItem('mbt-language') || 'ar';
+  rows.forEach(d => {
+    const tr = document.createElement('tr');
+    const usd = d.amount_usd_minor == null ? '—' : money(d.amount_usd_minor, 'USD');
+
+    let actions = '—';
+    if (d.status === 'pending') {
+      actions = `
+        <button class="btn small dark" type="button" data-id="${d.id}" data-status="approved" data-currency="${d.currency}">${escapeHtml(t('accept'))}</button>
+        <button class="btn small danger" type="button" data-id="${d.id}" data-status="rejected">${escapeHtml(t('reject'))}</button>
+      `;
+    } else if (d.status === 'approved' && d.amount_usd_minor == null) {
+      actions = `<button class="btn small ghost" type="button" data-id="${d.id}" data-legacy-rate="1" data-currency="${d.currency}">${escapeHtml(t('setHistoricalRate'))}</button>`;
+    }
+
+    tr.innerHTML = `
+      <td>${d.id}</td>
+      <td>${escapeHtml(d.full_name)}</td>
+      <td>${escapeHtml(d.campaign_title || '—')}</td>
+      <td>${escapeHtml(d.email)}</td>
+      <td dir="ltr">${money(d.amount_minor, d.currency)}</td>
+      <td dir="ltr">${usd}</td>
+      <td>${escapeHtml(paymentMethodText(d.payment_method))}</td>
+      <td>${escapeHtml(d.payment_reference || '—')}</td>
+      <td>${escapeHtml(new Date(d.created_at + 'Z').toLocaleString(lang))}</td>
+      <td><span class="status ${escapeHtml(d.status)}">${escapeHtml(statusText(d.status))}</span></td>
+      <td>${actions}</td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+async function loadAdmin() {
+  try {
+    const summary = await api('/api/admin/summary');
+    document.getElementById('total').textContent = summary.totalDonations;
+    document.getElementById('pending').textContent = summary.pendingDonations;
+    document.getElementById('users').textContent = summary.users;
+
+    const campaignCount = document.getElementById('campaignCount');
+    if (campaignCount) campaignCount.textContent = summary.campaigns ?? 0;
+
+    document.getElementById('approvedUsd').textContent = money(summary.approvedUsdMinor || 0, 'USD');
+    renderMonthly(summary.monthly || []);
+
+    const financeNotice = document.getElementById('financeNotice');
+    if (summary.unconvertedApproved) {
+      financeNotice.hidden = false;
+      financeNotice.textContent = t('legacyFinanceNotice').replace('{count}', summary.unconvertedApproved);
+    } else {
+      financeNotice.hidden = true;
+    }
+
+    const data = await api('/api/admin/donations');
+    cachedAdminDonations = data.donations || [];
+    renderAdminDonationsTable();
+  } catch (err) {
+    if (err.message.includes('صلاحية') || err.message.toLowerCase().includes('permission')) {
+      showMessage('message', err.message, 'error');
+    } else {
+      location.href = '/login.html';
+    }
+  }
+}
+
+async function loadUsers() {
+  const body = document.getElementById('usersBody');
+  if (!body) return;
+
+  try {
+    const { users } = await api('/api/admin/users');
+    body.replaceChildren();
+
+    if (!users.length) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td colspan="7" class="muted">—</td>';
+      body.appendChild(tr);
+      return;
+    }
+
+    const lang = localStorage.getItem('mbt-language') || 'ar';
+    users.forEach(user => {
+      const roles = (user.roles || '').split(',').filter(Boolean);
+      const isAdmin = roles.includes('admin');
+      const tr = document.createElement('tr');
+
+      const values = [
+        user.id,
+        user.full_name,
+        user.email,
+        roles.map(r => userText(r)).join(', ') || '—',
+        user.is_active ? userText('active') : userText('inactive'),
+        new Date(user.created_at + 'Z').toLocaleDateString(lang)
+      ];
+
+      values.forEach(value => {
+        const td = document.createElement('td');
+        td.textContent = String(value ?? '');
+        tr.appendChild(td);
+      });
+
+      const actionCell = document.createElement('td');
+      if (!isAdmin) {
+        const roleSelect = document.createElement('select');
+        roleSelect.className = 'user-role-select';
+        roleSelect.setAttribute('aria-label', `${user.full_name} role`);
+
+        [['donor', userText('donor')], ['team_member', userText('team_member')]].forEach(([value, label]) => {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = label;
+          option.selected = roles.includes(value);
+          roleSelect.appendChild(option);
+        });
+
+        roleSelect.addEventListener('change', async () => {
+          try {
+            await api(`/api/admin/users/${user.id}/role`, {
+              method: 'PATCH',
+              body: JSON.stringify({ role: roleSelect.value })
+            });
+            showMessage('message', userText('roleSaved'), 'success');
+          } catch (error) {
+            showMessage('message', error.message, 'error');
+            loadUsers();
+          }
+        });
+        actionCell.appendChild(roleSelect);
+
+        const statusButton = document.createElement('button');
+        statusButton.type = 'button';
+        statusButton.className = `btn small ${user.is_active ? 'danger' : 'dark'}`;
+        statusButton.textContent = user.is_active ? userText('deactivate') : userText('activate');
+
+        statusButton.addEventListener('click', async () => {
+          const next = !Boolean(user.is_active);
+          const confirmed = await mbtModal.confirm({
+            title: t('confirmActionTitle'),
+            message: next ? userText('confirmActivate') : userText('confirmDeactivate'),
+            danger: !next
+          });
+          if (!confirmed) return;
+
+          try {
+            await api(`/api/admin/users/${user.id}/status`, {
+              method: 'PATCH',
+              body: JSON.stringify({ isActive: next })
+            });
+            showMessage('message', userText('statusSaved'), 'success');
+            loadUsers();
+          } catch (error) {
+            showMessage('message', error.message, 'error');
+          }
+        });
+        actionCell.appendChild(statusButton);
+      } else {
+        actionCell.textContent = userText('adminProtected');
+      }
+
+      tr.appendChild(actionCell);
+      body.appendChild(tr);
+    });
+  } catch (error) {
+    showMessage('message', error.message || userText('usersError'), 'error');
+  }
+}
+
+function renderMonthly(rows) {
+  const host = document.getElementById('monthlyChart');
+  if (!host) return;
+  host.replaceChildren();
+
+  if (!rows.length) {
+    host.innerHTML = `<p class="muted">${escapeHtml(t('noMonthlyFinance'))}</p>`;
+    return;
+  }
+
+  const max = Math.max(1, ...rows.map(x => x.amountUsdMinor || 0));
+  rows.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'chart-row';
+
+    const label = document.createElement('span');
+    label.textContent = item.month;
+
+    const track = document.createElement('div');
+    track.className = 'chart-track';
+
+    const bar = document.createElement('div');
+    bar.className = 'chart-bar';
+    bar.style.width = `${Math.max(2, (item.amountUsdMinor / max) * 100)}%`;
+    bar.title = money(item.amountUsdMinor, 'USD');
+    track.appendChild(bar);
+
+    const value = document.createElement('strong');
+    value.setAttribute('dir', 'ltr');
+    value.textContent = money(item.amountUsdMinor, 'USD');
+
+    row.append(label, track, value);
+    host.appendChild(row);
+  });
+}
+
+async function loadCampaignsAdmin() {
+  const host = document.getElementById('campaignAdminList');
+  if (!host) return;
+
+  try {
+    const { campaigns } = await api('/api/admin/campaigns');
+    host.replaceChildren();
+
+    if (!campaigns.length) {
+      host.innerHTML = `<p class="muted">${escapeHtml(t('noCampaigns'))}</p>`;
+      return;
+    }
+
+    campaigns.forEach(c => {
+      const row = document.createElement('div');
+      row.className = 'campaign-admin-row';
+
+      const title = document.createElement('strong');
+      title.textContent = `${c.title} — ${money(c.raised_usd_minor || 0, 'USD')} / ${money(c.target_usd_minor, 'USD')}`;
+
+      const state = document.createElement('span');
+      state.className = `status ${c.status === 'active' || c.status === 'completed' ? 'approved' : ''}`;
+      state.textContent = campaignStatusText(c.status);
+
+      const actions = document.createElement('div');
+
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn small dark';
+      edit.textContent = t('campaignEdit');
+      edit.addEventListener('click', () => editCampaign(c));
+
+      const archive = document.createElement('button');
+      archive.type = 'button';
+      archive.className = 'btn small ghost';
+      archive.textContent = t('campaignArchive');
+      archive.addEventListener('click', async () => {
+        try {
+          await api(`/api/admin/campaigns/${c.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status: 'archived' })
+          });
+          showMessage('message', t('campaignSaved'), 'success');
+          loadCampaignsAdmin();
+        } catch (err) {
+          showMessage('message', err.message, 'error');
+        }
+      });
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn small danger';
+      del.textContent = t('campaignDelete');
+      del.addEventListener('click', async () => {
+        const confirmed = await mbtModal.confirm({
+          title: t('confirmActionTitle'),
+          message: t('campaignDeleteConfirm'),
+          danger: true
+        });
+        if (!confirmed) return;
+
+        try {
+          await api(`/api/admin/campaigns/${c.id}`, { method: 'DELETE' });
+          showMessage('message', t('campaignSaved'), 'success');
+          loadCampaignsAdmin();
+          loadAdmin();
+        } catch (err) {
+          showMessage('message', err.message, 'error');
+        }
+      });
+
+      actions.append(edit, archive, del);
+      row.append(title, state, actions);
+      host.appendChild(row);
+    });
+  } catch (err) {
+    showMessage('message', err.message, 'error');
+  }
+}
+
+function editCampaign(c) {
+  if (!c) return;
+  document.getElementById('campaignEditId').value = c.id;
+  document.getElementById('campaignTitle').value = c.title;
+  document.getElementById('campaignDescription').value = c.description;
+  document.getElementById('campaignTarget').value = (c.target_usd_minor / 100).toFixed(2);
+  document.getElementById('campaignImage').value = c.image_url || '';
+  document.getElementById('campaignStatus').value = c.status;
+  document.getElementById('campaignStart').value = (c.starts_at || '').slice(0, 10);
+  document.getElementById('campaignEnd').value = (c.ends_at || '').slice(0, 10);
+  document.getElementById('campaignSubmit').textContent = t('campaignSave');
+  document.getElementById('campaignCancel').hidden = false;
+  document.getElementById('campaignForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function resetCampaignForm() {
+  document.getElementById('campaignForm').reset();
+  document.getElementById('campaignEditId').value = '';
+  document.getElementById('campaignSubmit').textContent = t('campaignCreate');
+  const cancelBtn = document.getElementById('campaignCancel');
+  cancelBtn.hidden = true;
+  cancelBtn.textContent = t('campaignCancel');
+}
+
+async function loadImpactMetricsAdmin() {
+  const form = document.getElementById('impactMetricsForm');
+  if (!form) return;
+
+  try {
+    const { metrics } = await api('/api/admin/impact-metrics');
+    document.getElementById('familiesSupported').value = metrics.families_supported ?? '';
+    document.getElementById('volunteersCount').value = metrics.volunteers ?? '';
+    document.getElementById('projectsCompleted').value = metrics.projects_completed ?? '';
+  } catch (err) {
+    showMessage('message', err.message, 'error');
+  }
+}
+
+async function loadContactMessages() {
+  const body = document.getElementById('messagesBody');
+  if (!body) return;
+
+  try {
+    const { messages } = await api('/api/admin/messages');
+    body.replaceChildren();
+
+    if (!messages.length) {
+      body.innerHTML = `<tr><td colspan="6" class="muted">${escapeHtml(t('contactMessagesEmpty'))}</td></tr>`;
+      return;
+    }
+
+    const lang = localStorage.getItem('mbt-language') || 'ar';
+    messages.forEach(m => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${escapeHtml(m.sender_name)}</td>
+        <td>${escapeHtml(m.sender_email)}</td>
+        <td>${escapeHtml(m.message_body)}</td>
+        <td>${escapeHtml(new Date(m.created_at + 'Z').toLocaleString(lang))}</td>
+        <td><span class="status ${m.is_read ? 'approved' : ''}">${escapeHtml(t(m.is_read ? 'readStatus' : 'unreadStatus'))}</span></td>
+        <td>${m.is_read ? '—' : `<button type="button" class="btn small ghost" data-mark-read="${m.id}">${escapeHtml(t('markRead'))}</button>`}</td>
+      `;
+      body.appendChild(tr);
+    });
+  } catch (err) {
+    body.innerHTML = `<tr><td colspan="6" class="muted">${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+document.addEventListener('mbt:languageChanged', () => {
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    loadAdmin();
+    loadUsers();
+    loadCampaignsAdmin();
+    loadContactMessages();
+  }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadAdmin();
+  loadUsers();
+  loadCampaignsAdmin();
+  loadImpactMetricsAdmin();
+  loadContactMessages();
+
+  const donationSearch = document.getElementById('adminDonationSearch');
+  if (donationSearch) {
+    donationSearch.addEventListener('input', () => {
+      adminDonationQuery = donationSearch.value;
+      renderAdminDonationsTable();
+    });
+  }
+
+  const donationFilters = document.getElementById('adminDonationFilters');
+  if (donationFilters) {
+    donationFilters.addEventListener('click', (e) => {
+      const pill = e.target.closest('[data-admin-filter]');
+      if (!pill) return;
+      adminDonationStatusFilter = pill.dataset.adminFilter;
+      donationFilters.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p === pill));
+      renderAdminDonationsTable();
+    });
+  }
+
+  const donationsBody = document.getElementById('donationsBody');
+  if (donationsBody) {
+    donationsBody.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-id]');
+      if (!btn) return;
+
+      try {
+        if (btn.dataset.legacyRate) {
+          await api(`/api/admin/donations/${btn.dataset.id}/exchange-rate`, {
+            method: 'PATCH',
+            body: JSON.stringify({})
+          });
+          showMessage('message', t('statusUpdated'), 'success');
+          loadAdmin();
+          loadCampaignsAdmin();
+          return;
+        }
+
+        await api(`/api/admin/donations/${btn.dataset.id}/status`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: btn.dataset.status })
+        });
+        showMessage('message', t('statusUpdated'), 'success');
+        loadAdmin();
+        loadCampaignsAdmin();
+      } catch (err) {
+        showMessage('message', err.message, 'error');
+      }
+    });
+  }
+
+  const messagesBody = document.getElementById('messagesBody');
+  if (messagesBody) {
+    messagesBody.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-mark-read]');
+      if (!btn) return;
+      try {
+        await api(`/api/admin/messages/${btn.dataset.markRead}/read`, { method: 'PATCH' });
+        loadContactMessages();
+      } catch (err) {
+        showMessage('message', err.message, 'error');
+      }
+    });
+  }
+
+  const campaignForm = document.getElementById('campaignForm');
+  if (campaignForm) {
+    // Auto-insert slashes while typing dates (DD/MM/YYYY)
+    ['campaignStart', 'campaignEnd'].forEach(id => {
+      const input = document.getElementById(id);
+      if (!input) return;
+      input.addEventListener('input', (e) => {
+        const digits = input.value.replace(/\D/g, '').slice(0, 8);
+        let formatted = digits;
+        if (digits.length > 4) {
+          formatted = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+        } else if (digits.length > 2) {
+          formatted = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+        } else if (digits.length === 2 && e.inputType !== 'deleteContentBackward') {
+          formatted = `${digits}/`;
+        }
+        if (digits.length === 4 && e.inputType !== 'deleteContentBackward') {
+          formatted = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/`;
+        }
+        input.value = formatted;
+      });
+    });
+
+    document.getElementById('campaignCancel').addEventListener('click', resetCampaignForm);
+    campaignForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setSubmitting(campaignForm, true);
+
+      const id = document.getElementById('campaignEditId').value;
+      const payload = {
+        title: document.getElementById('campaignTitle').value.trim(),
+        description: document.getElementById('campaignDescription').value.trim(),
+        targetUsd: document.getElementById('campaignTarget').value,
+        imageUrl: document.getElementById('campaignImage').value.trim() || null,
+        status: document.getElementById('campaignStatus').value,
+        startsAt: document.getElementById('campaignStart').value.trim() || null,
+        endsAt: document.getElementById('campaignEnd').value.trim() || null
+      };
+
+      try {
+        await api(id ? `/api/admin/campaigns/${id}` : '/api/admin/campaigns', {
+          method: id ? 'PATCH' : 'POST',
+          body: JSON.stringify(payload)
+        });
+        showMessage('message', t('campaignSaved'), 'success');
+        resetCampaignForm();
+        loadCampaignsAdmin();
+        loadAdmin();
+      } catch (error) {
+        showMessage('message', error.message, 'error');
+      } finally {
+        setSubmitting(campaignForm, false);
+      }
+    });
+  }
+
+  const metricsForm = document.getElementById('impactMetricsForm');
+  if (metricsForm) {
+    metricsForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setSubmitting(metricsForm, true);
+      try {
+        await api('/api/admin/impact-metrics', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            familiesSupported: document.getElementById('familiesSupported').value,
+            volunteers: document.getElementById('volunteersCount').value,
+            projectsCompleted: document.getElementById('projectsCompleted').value
+          })
+        });
+        showMessage('message', t('metricsSaved'), 'success');
+      } catch (error) {
+        showMessage('message', error.message, 'error');
+      } finally {
+        setSubmitting(metricsForm, false);
+      }
+    });
+  }
+
+  const logoutBtn = document.getElementById('logout');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      await api('/api/auth/logout', { method: 'POST' });
+      location.href = '/';
+    });
+  }
+});

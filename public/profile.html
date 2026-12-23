@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c2620">
+  <title data-page-title="profileTitle">الملف الشخصي — فريق المسلم أخو المسلم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script defer src="/js/translations.js"></script>
+  <script defer src="/js/components.js"></script>
+  <script defer src="/js/app.js"></script>
+  <script defer src="/js/profile.js"></script>
+</head>
+<body>
+  <mbt-header active="profile" mode="dashboard"></mbt-header>
+
+  <main id="main-content" class="container dashboard">
+    <section class="dashboard-identity profile-hero-card">
+      <div class="profile-avatar" id="profileAvatar" aria-hidden="true">M</div>
+      <div class="dashboard-identity-copy">
+        <div class="profile-title-row">
+          <h1 id="profileFullName" data-i18n="profileTitle">الملف الشخصي</h1>
+          <span class="status approved" id="profileRoleBadge">—</span>
+        </div>
+        <p class="muted" id="profileEmail">—</p>
+        <small class="muted" id="profileMemberSince">—</small>
+      </div>
+      <div class="profile-hero-actions">
+        <a class="btn dark small" id="profilePortalLink" href="/donor.html" data-i18n="myPortal">لوحتي</a>
+      </div>
+    </section>
+
+    <div id="profileMessage" hidden></div>
+
+    <div class="stats">
+      <div class="stat finance-stat">
+        <span data-i18n="myApprovedUsd">إجمالي المقبول (USD)</span>
+        <strong id="profApprovedUsd" dir="ltr">$0.00</strong>
+      </div>
+      <div class="stat">
+        <span data-i18n="myTotalDonations">عدد تبرعاتك</span>
+        <strong id="profTotalCount">0</strong>
+      </div>
+      <div class="stat">
+        <span data-i18n="donorApprovedCount">التبرعات المقبولة</span>
+        <strong id="profApprovedCount">0</strong>
+      </div>
+      <div class="stat">
+        <span data-i18n="myCampaignsCount">الحملات المدعومة</span>
+        <strong id="profCampaignsCount">0</strong>
+      </div>
+    </div>
+
+    <section class="panel" style="margin-bottom:var(--space-6)">
+      <h2 data-i18n="donorBadgesTitle">شارات العطاء</h2>
+      <div id="profileBadges" class="badges-grid">
+        <p class="muted" data-i18n="loading">جارٍ التحميل...</p>
+      </div>
+    </section>
+
+    <div class="contact-layout" style="margin-bottom:var(--space-8)">
+      <section class="panel">
+        <h2 data-i18n="editProfileTitle">تحديث البيانات الشخصية</h2>
+        <form id="profileForm">
+          <label for="editFullName" data-i18n="fullName">الاسم الكامل</label>
+          <input id="editFullName" type="text" minlength="2" maxlength="100" required autocomplete="name">
+
+          <label for="editEmail" data-i18n="email">البريد الإلكتروني</label>
+          <input id="editEmail" type="email" disabled>
+
+          <label for="editLang" data-i18n="preferredLang">اللغة المفضلة</label>
+          <select id="editLang">
+            <option value="ar">العربية (AR)</option>
+            <option value="tr">Türkçe (TR)</option>
+            <option value="en">English (EN)</option>
+          </select>
+
+          <div class="form-actions">
+            <button type="submit" class="btn dark" data-i18n="saveProfile">حفظ التغييرات</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2 data-i18n="changePasswordTitle">تغيير كلمة المرور</h2>
+        <form id="passwordForm">
+          <label for="currentPassword" data-i18n="currentPassword">كلمة المرور الحالية</label>
+          <input id="currentPassword" type="password" required autocomplete="current-password">
+
+          <label for="newPassword" data-i18n="newPassword">كلمة المرور الجديدة (8 أحرف على الأقل)</label>
+          <input id="newPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password">
+
+          <div class="form-actions">
+            <button type="submit" class="btn dark" data-i18n="updatePassword">تحديث كلمة المرور</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <section class="section" style="padding-top:0">
+      <div class="table-toolbar">
+        <h2 style="margin:0" data-i18n="myDonations">سجل تبرعاتي</h2>
+        <button type="button" class="btn ghost small" id="printProfileHistory" data-i18n="printReport">طباعة التقرير</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="number">رقم</th>
+              <th data-i18n="campaigns">الحملة</th>
+              <th data-i18n="amount">المبلغ</th>
+              <th data-i18n="usdEquivalent">المعادل بالدولار</th>
+              <th data-i18n="method">طريقة الدفع</th>
+              <th data-i18n="status">الحالة</th>
+              <th data-i18n="date">التاريخ</th>
+            </tr>
+          </thead>
+          <tbody id="profileDonationsBody">
+            <tr>
+              <td colspan="7" class="muted" data-i18n="loading">جارٍ التحميل...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <mbt-footer></mbt-footer>
+</body>
+</html>

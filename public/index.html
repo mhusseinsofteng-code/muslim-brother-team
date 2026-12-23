@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c2620">
+  <title data-page-title="home">فريق المسلم أخو المسلم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script defer src="/js/translations.js"></script>
+  <script defer src="/js/components.js"></script>
+  <script defer src="/js/app.js"></script>
+  <script defer src="/js/public-impact.js"></script>
+  <script defer src="/js/campaigns.js"></script>
+</head>
+<body>
+  <mbt-header active="home" mode="public"></mbt-header>
+
+  <main id="main-content">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <p class="eyebrow" data-i18n="heroBadge">معًا نصنع أثرًا يمتد</p>
+          <h1 data-i18n="heroTitle">العطاء أمانة… والشفافية أساس الثقة</h1>
+          <p data-i18n="heroText">نعمل معًا لتنظيم التبرعات وإيصال المساعدات إلى مستحقيها، بمنهج يقوم على الأمانة والشفافية والتكافل.</p>
+          <div class="actions">
+            <a class="btn" href="/campaigns.html" data-i18n="exploreCampaigns">استكشف الحملات</a>
+            <a class="btn secondary" href="/login.html" data-i18n="enter">دخول المتبرعين</a>
+          </div>
+          <div class="hero-trust-strip">
+            <span class="hero-trust-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              <span data-i18n="trustVerified">توثيق مالي 100%</span>
+            </span>
+            <span class="hero-trust-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span data-i18n="trustPrivate">خصوصية تامة للأسر</span>
+            </span>
+            <span class="hero-trust-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <span data-i18n="trustCurrencies">TRY · USD · EUR</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="hero-visual-wrap">
+          <div class="hero-visual-frame">
+            <img src="/images/hero-solidarity.jpg" alt="مشهد تكافل إنساني وتوزيع مساعدات" width="800" height="550" fetchpriority="high">
+            <div class="hero-float-card">
+              <div>
+                <span class="hero-float-tag" data-i18n="liveImpactTag">مباشر وموثّق</span>
+                <strong id="heroPublicTotal" dir="ltr">$0.00</strong>
+                <small data-i18n="publicApprovedOnly">إجمالي التبرعات المقبولة</small>
+              </div>
+              <a class="btn small" href="/impact.html" data-i18n="impact">أثرنا</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="impact-section" data-reveal>
+      <div class="container">
+        <div class="quick-give-card">
+          <div>
+            <p class="eyebrow" data-i18n="impactEyebrow">أثر موثّق وشفافية</p>
+            <h2 data-i18n="quickGiveTitle">اصنع أثرًا اليوم بخطوة سريعة</h2>
+            <p class="muted" data-i18n="quickGiveSubtitle">اختر مبلغ المساهمة المقترح وانتقل مباشرة لتسجيل تبرعك بأمان.</p>
+            <div class="amount-chips" id="quickGiveChips" role="group" aria-label="Quick donation amounts">
+              <button type="button" class="amount-chip" data-amount="10" dir="ltr">$10</button>
+              <button type="button" class="amount-chip" data-amount="25" dir="ltr">$25</button>
+              <button type="button" class="amount-chip active" data-amount="50" dir="ltr">$50</button>
+              <button type="button" class="amount-chip" data-amount="100" dir="ltr">$100</button>
+              <button type="button" class="amount-chip" data-amount="250" dir="ltr">$250</button>
+            </div>
+          </div>
+          <div>
+            <a class="btn dark" id="quickGiveBtn" href="/login.html?amount=50" data-i18n="quickGiveCta">تابع لتسجيل التبرع</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="impact-section" data-reveal>
+      <div class="container">
+        <div class="impact-card">
+          <div>
+            <p class="eyebrow" data-i18n="impactEyebrow">أثر موثّق وشفافية</p>
+            <h2 data-i18n="impactTitle">أثر العطاء</h2>
+            <p class="muted" data-i18n="impactDescription">إجمالي التبرعات المقبولة بعد تحويلها إلى الدولار الأمريكي.</p>
+          </div>
+          <div class="impact-total">
+            <span id="publicTotal" dir="ltr">$0.00</span>
+            <small data-i18n="publicApprovedOnly">إجمالي التبرعات المقبولة</small>
+          </div>
+          <p class="impact-privacy" data-i18n="publicPrivacy">نعرض المجموع العام فقط دون أسماء أو بيانات المتبرعين.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" data-reveal>
+      <p class="eyebrow" data-i18n="services">قيمنا في العمل</p>
+      <h2 data-i18n="publicTitle">عملٌ منظم وأثرٌ يصل إلى مستحقيه</h2>
+      <p class="section-intro" data-i18n="publicText">نعمل على تنظيم جمع التبرعات ومتابعة المساعدات مع المحافظة على خصوصية المتبرعين والأسر.</p>
+      <div class="cards">
+        <article class="card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          </div>
+          <h3 data-i18n="transparency">الشفافية والأمانة</h3>
+          <p data-i18n="transparencyText">نوثق العمليات المالية ونعرض التقارير العامة دون كشف البيانات الشخصية.</p>
+        </article>
+        <article class="card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+          </div>
+          <h3 data-i18n="donorPortal">متابعة التبرعات</h3>
+          <p data-i18n="donorText">تابع تبرعاتك وحالة مراجعتها من حسابك.</p>
+        </article>
+        <article class="card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          </div>
+          <h3 data-i18n="adminPortal">إدارة منظمة</h3>
+          <p data-i18n="adminText">إدارة التبرعات ومراجعتها وفق الصلاحيات.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section container" data-reveal>
+      <div class="section-header">
+        <div>
+          <p class="eyebrow" data-i18n="campaigns">الحملات</p>
+          <h2 data-i18n="campaignsTitle">حملاتنا الحالية</h2>
+        </div>
+        <a class="text-link" href="/campaigns.html" data-i18n="allCampaigns">عرض كل الحملات</a>
+      </div>
+      <div id="homeCampaigns" class="campaign-grid">
+        <div class="skeleton-card"><div class="skeleton-media"></div><div class="skeleton-body"><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton-media"></div><div class="skeleton-body"><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton-media"></div><div class="skeleton-body"><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div></div>
+      </div>
+    </section>
+
+    <section class="section container" data-reveal>
+      <p class="eyebrow" data-i18n="howWorks">كيف نعمل؟</p>
+      <h2 data-i18n="howWorksTitle">ثلاث خطوات تصنع فرقًا</h2>
+      <div class="steps-grid">
+        <article class="step-card">
+          <div class="step-number">1</div>
+          <h3 data-i18n="stepChoose">اختر الحملة</h3>
+          <p data-i18n="stepChooseDesc">تصفّح الحملات النشطة واختر المجال الأقرب لاهتمامك.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-number">2</div>
+          <h3 data-i18n="stepDonate">ساهم بأمان</h3>
+          <p data-i18n="stepDonateDesc">سجّل مساهمتك عبر بوابة المتبرع بسهولة وأمان تام.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-number">3</div>
+          <h3 data-i18n="stepFollow">تابع الأثر</h3>
+          <p data-i18n="stepFollowDesc">تابع حالة المراجعة والأثر الموثق بشفافية مستمرة.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section container" data-reveal>
+      <div class="about-preview">
+        <div>
+          <p class="eyebrow" data-i18n="aboutEyebrow">قيمنا ورسالتنا</p>
+          <h2 data-i18n="aboutTitle">من نحن؟</h2>
+          <p class="muted" data-i18n="aboutText">فريق المسلم أخو المسلم مبادرة تسعى لتعزيز التكافل وتنظيم العمل الخيري.</p>
+          <a class="text-link" href="/about.html" data-i18n="aboutMore">تعرف على الفريق</a>
+        </div>
+        <div class="values-list">
+          <span data-i18n="valueTrust">الأمانة</span>
+          <span data-i18n="valueTransparency">الشفافية</span>
+          <span data-i18n="valueSolidarity">التكافل</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <mbt-footer active="home"></mbt-footer>
+</body>
+</html>
