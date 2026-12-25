@@ -170,6 +170,33 @@
       <div id="campaignAdminList" style="margin-top:22px"></div>
     </section>
 
+    <section class="panel admin-campaigns" id="sec-join-requests" data-tab-panel="team" hidden>
+      <div class="section-header" style="margin-bottom:12px">
+        <div>
+          <h2 style="margin:0" data-i18n="adminJoinRequestsTitle">طلبات الانضمام إلى الفريق</h2>
+          <p class="muted" style="margin:4px 0 0" data-i18n="adminJoinRequestsHint">عند قبول أي طلب، يمكنك تصنيفه كعضو جديد تلقائيًا أو ربطه اختياريًا بأحد الأعضاء القدامى المسجّلين في القائمة.</p>
+        </div>
+        <span class="status" id="pendingJoinBadge" hidden>0</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="joinReqColApplicant">مقدّم الطلب</th>
+              <th data-i18n="email">البريد الإلكتروني</th>
+              <th data-i18n="joinReqColBranchNote">الفرع / الملاحظة</th>
+              <th data-i18n="status">الحالة</th>
+              <th data-i18n="joinReqColDecision">التصنيف (جديد أو ربط بقديم)</th>
+              <th data-i18n="action">إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="joinRequestsBody">
+            <tr><td colspan="6" class="muted" data-i18n="loading">جارٍ التحميل...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="panel admin-campaigns" id="sec-rates" data-tab-panel="team" hidden>
       <h2 data-i18n="fxRatesTitle">أسعار الصرف المعتمدة (سوري ⇄ تركي ⇄ دولار)</h2>
       <p class="muted" data-i18n="fxRatesHint">يعتمد النظام هذه الأسعار لتحويل الليرة السورية إلى التركية، والتركية إلى الدولار تلقائيًا في التقرير الشهري والتبرعات.</p>

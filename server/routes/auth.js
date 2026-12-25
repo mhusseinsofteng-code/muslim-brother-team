@@ -188,4 +188,59 @@ router.patch('/password', requireAuth, (req, res, next) => {
   }
 });
 
+// Team Join Request (logged-in donor requests to join the team; admin decides new vs link existing)
+router.get('/join-request', requireAuth, (req, res, next) => {
+  try {
+    const roles = (req.user.roles || '').split(',').filter(Boolean);
+    const isAlreadyTeam = roles.includes('admin') || roles.includes('supervisor') || roles.includes('team_member');
+    const latest = db.prepare(`
+      SELECT id, requested_name, branch, note, status, reviewed_at, created_at
+      FROM team_join_requests
+      WHERE user_id = ?
+      ORDER BY id DESC
+      LIMIT 1
+    `).get(req.user.id);
+
+    res.set('Cache-Control', 'no-store');
+    res.json({ isAlreadyTeam, request: latest || null });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/join-request', requireAuth, (req, res, next) => {
+  try {
+    const roles = (req.user.roles || '').split(',').filter(Boolean);
+    if (roles.includes('admin') || roles.includes('supervisor') || roles.includes('team_member')) {
+      return res.status(400).json({ error: 'أنت عضو في الفريق بالفعل.' });
+    }
+
+    const existingPending = db.prepare(
+      "SELECT id FROM team_join_requests WHERE user_id = ? AND status = 'pending'"
+    ).get(req.user.id);
+    if (existingPending) {
+      return res.status(409).json({ error: 'لديك طلب انضمام قيد المراجعة بالفعل.' });
+    }
+
+    const requestedName = typeof req.body.requestedName === 'string' && req.body.requestedName.trim()
+      ? req.body.requestedName.trim()
+      : req.user.full_name;
+    const branch = ['turkey', 'syria', 'other'].includes(req.body.branch) ? req.body.branch : 'turkey';
+    const note = typeof req.body.note === 'string' ? req.body.note.trim().slice(0, 400) : '';
+
+    if (requestedName.length < 2 || requestedName.length > 100) {
+      return res.status(400).json({ error: 'أدخل اسمًا صحيحًا بين حرفين و100 حرف.' });
+    }
+
+    const result = db.prepare(`
+      INSERT INTO team_join_requests(user_id, requested_name, branch, note)
+      VALUES (?, ?, ?, ?)
+    `).run(req.user.id, requestedName, branch, note || null);
+
+    res.status(201).json({ id: result.lastInsertRowid, status: 'pending' });
+  } catch (error) {
+    next(error);
+  }
+});
+
 module.exports = router;

@@ -460,4 +460,124 @@ router.patch('/messages/:id/read', (req, res, next) => {
   }
 });
 
+// ============================================================================
+// Team Join Requests (Admin approves as NEW member OR links to EXISTING member)
+// ============================================================================
+router.get('/join-requests', (req, res, next) => {
+  try {
+    const requests = db.prepare(`
+      SELECT r.id, r.user_id, r.requested_name, r.branch, r.note, r.status,
+        r.linked_member_id, r.created_at, r.reviewed_at,
+        u.full_name AS account_name, u.email,
+        m.full_name AS linked_member_name
+      FROM team_join_requests r
+      JOIN users u ON u.id = r.user_id
+      LEFT JOIN team_members m ON m.id = r.linked_member_id
+      ORDER BY CASE r.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, r.id DESC
+      LIMIT 100
+    `).all();
+
+    const availableMembers = db.prepare(`
+      SELECT id, full_name, branch, user_id
+      FROM team_members
+      WHERE is_active = 1 AND user_id IS NULL
+      ORDER BY CASE branch WHEN 'turkey' THEN 0 WHEN 'syria' THEN 1 ELSE 2 END, id ASC
+    `).all();
+
+    res.set('Cache-Control', 'no-store');
+    res.json({ requests, availableMembers });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/join-requests/:id/approve', async (req, res, next) => {
+  try {
+    const requestId = Number(req.params.id);
+    const joinReq = db.prepare('SELECT * FROM team_join_requests WHERE id = ?').get(requestId);
+    if (!joinReq) return res.status(404).json({ error: 'طلب الانضمام غير موجود.' });
+    if (joinReq.status !== 'pending') {
+      return res.status(400).json({ error: 'تمت معالجة هذا الطلب مسبقًا.' });
+    }
+
+    const existingMemberId = req.body.existingMemberId ? Number(req.body.existingMemberId) : null;
+    const mode = existingMemberId ? 'link' : 'new';
+    const branch = ['turkey', 'syria', 'other'].includes(req.body.branch) ? req.body.branch : joinReq.branch;
+
+    const teamRoleId = db.prepare("SELECT id FROM roles WHERE name = 'team_member'").get()?.id;
+    const donorRoleId = db.prepare("SELECT id FROM roles WHERE name = 'donor'").get()?.id;
+    const adminRoleId = db.prepare("SELECT id FROM roles WHERE name = 'admin'").get()?.id;
+    const supervisorRoleId = db.prepare("SELECT id FROM roles WHERE name = 'supervisor'").get()?.id;
+
+    let finalMemberId = null;
+
+    const approveTx = db.transaction(() => {
+      // 1. Link to existing roster member OR insert brand-new team member
+      if (mode === 'link') {
+        const targetMember = db.prepare('SELECT id, user_id FROM team_members WHERE id = ? AND is_active = 1').get(existingMemberId);
+        if (!targetMember) {
+          throw Object.assign(new Error('العضو المحدد غير موجود.'), { status: 404 });
+        }
+        // Detach any old link for this user first
+        db.prepare('UPDATE team_members SET user_id = NULL WHERE user_id = ?').run(joinReq.user_id);
+        db.prepare('UPDATE team_members SET user_id = ? WHERE id = ?').run(joinReq.user_id, existingMemberId);
+        finalMemberId = existingMemberId;
+      } else {
+        db.prepare('UPDATE team_members SET user_id = NULL WHERE user_id = ?').run(joinReq.user_id);
+        const inserted = db.prepare(
+          'INSERT INTO team_members(full_name, branch, user_id) VALUES (?, ?, ?)'
+        ).run(joinReq.requested_name, branch, joinReq.user_id);
+        finalMemberId = inserted.lastInsertRowid;
+      }
+
+      // 2. Grant team_member role (preserving admin/supervisor if already set)
+      const hasHigher = db.prepare(
+        'SELECT 1 FROM user_roles WHERE user_id = ? AND role_id IN (?, ?)'
+      ).get(joinReq.user_id, adminRoleId, supervisorRoleId);
+      if (!hasHigher && teamRoleId) {
+        if (donorRoleId) {
+          db.prepare('DELETE FROM user_roles WHERE user_id = ? AND role_id = ?').run(joinReq.user_id, donorRoleId);
+        }
+        db.prepare('INSERT OR IGNORE INTO user_roles(user_id, role_id) VALUES (?, ?)').run(joinReq.user_id, teamRoleId);
+      }
+
+      // 3. Mark join request approved
+      db.prepare(`
+        UPDATE team_join_requests
+        SET status = 'approved', linked_member_id = ?, reviewed_by = ?, reviewed_at = datetime('now')
+        WHERE id = ?
+      `).run(finalMemberId, req.user.id, requestId);
+    });
+
+    approveTx();
+
+    // Sync any donations this user already made in the current month into the monthly report
+    const currentMonth = new Date().toISOString().slice(0, 7);
+    await syncUserDonationsForMonth(joinReq.user_id, currentMonth, req.user.id).catch(() => {});
+
+    res.json({ ok: true, mode, memberId: finalMemberId });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    next(error);
+  }
+});
+
+router.post('/join-requests/:id/reject', (req, res, next) => {
+  try {
+    const requestId = Number(req.params.id);
+    const result = db.prepare(`
+      UPDATE team_join_requests
+      SET status = 'rejected', reviewed_by = ?, reviewed_at = datetime('now')
+      WHERE id = ? AND status = 'pending'
+    `).run(req.user.id, requestId);
+
+    if (!result.changes) {
+      return res.status(404).json({ error: 'طلب الانضمام غير موجود أو تمت معالجته مسبقًا.' });
+    }
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 module.exports = router;

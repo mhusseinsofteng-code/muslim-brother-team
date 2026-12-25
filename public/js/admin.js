@@ -513,6 +513,7 @@ document.addEventListener('mbt:languageChanged', () => {
     loadContactMessages();
     loadFamiliesAdmin();
     loadRoundSelectors();
+    loadJoinRequestsAdmin();
   }
 });
 
@@ -885,6 +886,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadFxRatesAdmin();
   loadFamiliesAdmin();
   loadRoundSelectors();
+  loadJoinRequestsAdmin();
 
   document.getElementById('familyCancel')?.addEventListener('click', resetFamilyForm);
 
@@ -1042,4 +1044,104 @@ document.addEventListener('DOMContentLoaded', () => {
       showMessage('message', err.message, 'error');
     }
   });
+
+  document.getElementById('joinRequestsBody')?.addEventListener('click', async (e) => {
+    const approveBtn = e.target.closest('[data-approve-join]');
+    if (approveBtn) {
+      const reqId = approveBtn.dataset.approveJoin;
+      const select = document.querySelector(`[data-join-link-select="${reqId}"]`);
+      const existingMemberId = select && select.value ? Number(select.value) : null;
+      try {
+        await api(`/api/admin/join-requests/${reqId}/approve`, {
+          method: 'POST',
+          body: JSON.stringify({ existingMemberId })
+        });
+        showMessage('message', existingMemberId ? t('joinApprovedLinkMsg') : t('joinApprovedNewMsg'), 'success');
+        loadJoinRequestsAdmin();
+        loadUsers();
+      } catch (err) {
+        showMessage('message', err.message, 'error');
+      }
+      return;
+    }
+
+    const rejectBtn = e.target.closest('[data-reject-join]');
+    if (rejectBtn) {
+      const ok = await mbtModal.confirm({
+        title: t('joinRejectTitle'),
+        message: t('joinRejectConfirm'),
+        danger: true
+      });
+      if (!ok) return;
+      try {
+        await api(`/api/admin/join-requests/${rejectBtn.dataset.rejectJoin}/reject`, { method: 'POST' });
+        showMessage('message', t('joinRejectedMsg'), 'success');
+        loadJoinRequestsAdmin();
+      } catch (err) {
+        showMessage('message', err.message, 'error');
+      }
+    }
+  });
 });
+
+async function loadJoinRequestsAdmin() {
+  const body = document.getElementById('joinRequestsBody');
+  const badge = document.getElementById('pendingJoinBadge');
+  if (!body) return;
+  try {
+    const { requests, availableMembers } = await api('/api/admin/join-requests');
+    const pendingCount = (requests || []).filter(r => r.status === 'pending').length;
+    if (badge) {
+      badge.hidden = pendingCount === 0;
+      badge.textContent = String(pendingCount);
+    }
+
+    if (!requests || !requests.length) {
+      body.innerHTML = `<tr><td colspan="6" class="muted">${escapeHtml(t('joinEmptyList'))}</td></tr>`;
+      return;
+    }
+
+    const branchLabel = (b) => (b === 'syria' ? t('branchSyria') : b === 'other' ? t('other') : t('branchTurkey'));
+    const memberOptions = (availableMembers || []).map(m =>
+      `<option value="${m.id}">${escapeHtml(t('joinOptLinkPrefix'))} ${escapeHtml(m.full_name)} (${escapeHtml(branchLabel(m.branch))})</option>`
+    ).join('');
+
+    body.innerHTML = requests.map(r => {
+      const statusBadge = `<span class="status ${escapeHtml(r.status)}">${escapeHtml(statusText(r.status))}</span>`;
+      const branchAndNote = `<small class="campaign-donors-pill">${escapeHtml(branchLabel(r.branch))}</small>${r.note ? `<div class="muted"><small>${escapeHtml(r.note)}</small></div>` : ''}`;
+
+      if (r.status === 'pending') {
+        return `<tr>
+          <td><strong>${escapeHtml(r.requested_name)}</strong></td>
+          <td>${escapeHtml(r.email)}</td>
+          <td>${branchAndNote}</td>
+          <td>${statusBadge}</td>
+          <td>
+            <select class="user-role-select" data-join-link-select="${r.id}" style="min-width:210px">
+              <option value="">${escapeHtml(t('joinOptNewMember'))}</option>
+              ${memberOptions}
+            </select>
+          </td>
+          <td style="white-space:nowrap">
+            <button type="button" class="btn small dark" data-approve-join="${r.id}">${escapeHtml(t('joinApproveBtn'))}</button>
+            <button type="button" class="btn small danger" data-reject-join="${r.id}">${escapeHtml(t('joinRejectBtn'))}</button>
+          </td>
+        </tr>`;
+      }
+
+      const linkedInfo = r.linked_member_name
+        ? escapeHtml(tFmt('joinLinkedToFmt', { name: r.linked_member_name }))
+        : '—';
+      return `<tr>
+        <td><strong>${escapeHtml(r.requested_name)}</strong></td>
+        <td>${escapeHtml(r.email)}</td>
+        <td>${branchAndNote}</td>
+        <td>${statusBadge}</td>
+        <td class="muted">${linkedInfo}</td>
+        <td class="muted">—</td>
+      </tr>`;
+    }).join('');
+  } catch (err) {
+    body.innerHTML = `<tr><td colspan="6" class="muted">${escapeHtml(err.message)}</td></tr>`;
+  }
+}

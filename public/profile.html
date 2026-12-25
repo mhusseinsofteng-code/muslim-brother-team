@@ -60,6 +60,33 @@
       </div>
     </section>
 
+    <section class="panel" id="joinTeamSection" style="margin-bottom:var(--space-6)" hidden>
+      <h2 data-i18n="joinTeamTitle">طلب الانضمام إلى فريق العمل</h2>
+      <p class="muted" data-i18n="joinTeamHint">إذا كنت ترغب في الانضمام كعضو في الفريق (للمشاركة في التصويت الشهري والتقرير الشهري)، أرسل طلبك هنا وسيقوم المدير بمراجعته.</p>
+      <div id="joinRequestStatusBox" class="notice" hidden style="margin-bottom:14px"></div>
+      <form id="joinTeamForm" class="campaign-admin-form">
+        <div>
+          <label for="joinRequestedName" data-i18n="joinNameLabel">الاسم الكامل في الفريق</label>
+          <input id="joinRequestedName" type="text" minlength="2" maxlength="100" required>
+        </div>
+        <div>
+          <label for="joinBranch" data-i18n="joinBranchLabel">الفرع</label>
+          <select id="joinBranch">
+            <option value="turkey" data-i18n="branchTurkeyFull">فرع تركيا</option>
+            <option value="syria" data-i18n="branchSyriaFull">فرع سوريا</option>
+            <option value="other" data-i18n="branchOtherFull">فرع آخر</option>
+          </select>
+        </div>
+        <div class="wide">
+          <label for="joinNote" data-i18n="joinNoteLabel">ملاحظة للإدارة (اختياري)</label>
+          <input id="joinNote" type="text" maxlength="400" data-i18n-placeholder="joinNotePlaceholder" placeholder="مثال: المدينة أو رقم التواصل أو من يعرّفك بالفريق...">
+        </div>
+        <div class="wide form-actions">
+          <button type="submit" class="btn dark small" data-i18n="joinSubmitBtn">إرسال طلب الانضمام</button>
+        </div>
+      </form>
+    </section>
+
     <div class="contact-layout" style="margin-bottom:var(--space-8)">
       <section class="panel">
         <h2 data-i18n="editProfileTitle">تحديث البيانات الشخصية</h2>

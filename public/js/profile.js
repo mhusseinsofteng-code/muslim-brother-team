@@ -36,6 +36,49 @@ function renderBadges(stats) {
   `).join('');
 }
 
+async function loadJoinRequestState(defaultName, isStaff) {
+  const sec = document.getElementById('joinTeamSection');
+  const form = document.getElementById('joinTeamForm');
+  const statusBox = document.getElementById('joinRequestStatusBox');
+  if (!sec || !form || !statusBox) return;
+
+  if (isStaff) {
+    sec.hidden = true;
+    return;
+  }
+
+  try {
+    const data = await api('/api/auth/join-request');
+    if (data.isAlreadyTeam) {
+      sec.hidden = true;
+      return;
+    }
+    sec.hidden = false;
+    const nameInput = document.getElementById('joinRequestedName');
+    if (nameInput && !nameInput.value) {
+      nameInput.value = defaultName || '';
+    }
+
+    const req = data.request;
+    if (req && req.status === 'pending') {
+      statusBox.hidden = false;
+      statusBox.className = 'notice';
+      statusBox.textContent = t('joinPendingNotice');
+      form.hidden = true;
+    } else if (req && req.status === 'rejected') {
+      statusBox.hidden = false;
+      statusBox.className = 'notice error';
+      statusBox.textContent = t('joinRejectedNotice');
+      form.hidden = false;
+    } else {
+      statusBox.hidden = true;
+      form.hidden = false;
+    }
+  } catch {
+    sec.hidden = true;
+  }
+}
+
 async function loadProfile() {
   try {
     const data = await api('/api/auth/profile');
@@ -86,6 +129,7 @@ async function loadProfile() {
     document.getElementById('profCampaignsCount').textContent = stats.campaignsSupported;
 
     renderBadges(stats);
+    loadJoinRequestState(profile.full_name, isStaff);
 
     const body = document.getElementById('profileDonationsBody');
     body.innerHTML = '';
@@ -169,6 +213,30 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('printProfileHistory')?.addEventListener('click', () => window.print());
+
+  const joinForm = document.getElementById('joinTeamForm');
+  if (joinForm) {
+    joinForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setSubmitting(joinForm, true);
+      try {
+        await api('/api/auth/join-request', {
+          method: 'POST',
+          body: JSON.stringify({
+            requestedName: document.getElementById('joinRequestedName').value.trim(),
+            branch: document.getElementById('joinBranch').value,
+            note: document.getElementById('joinNote').value.trim()
+          })
+        });
+        showMessage('profileMessage', t('joinSentSuccess'), 'success');
+        loadProfile();
+      } catch (err) {
+        showMessage('profileMessage', err.message, 'error');
+      } finally {
+        setSubmitting(joinForm, false);
+      }
+    });
+  }
 
   document.getElementById('logout')?.addEventListener('click', async () => {
     await api('/api/auth/logout', { method: 'POST' });

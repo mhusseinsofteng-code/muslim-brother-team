@@ -167,6 +167,19 @@ CREATE TABLE IF NOT EXISTS aid_distributions (
   distributed_at TEXT NOT NULL DEFAULT (datetime('now')),
   recorded_by INTEGER REFERENCES users(id)
 );
+
+CREATE TABLE IF NOT EXISTS team_join_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  requested_name TEXT NOT NULL,
+  branch TEXT NOT NULL DEFAULT 'turkey' CHECK (branch IN ('turkey', 'syria', 'other')),
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  reviewed_by INTEGER REFERENCES users(id),
+  reviewed_at TEXT,
+  linked_member_id INTEGER REFERENCES team_members(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `);
 // Financial conversion fields: the applied USD rate is frozen at approval time.
 const donationColumns = db.prepare('PRAGMA table_info(donations)').all().map((column) => column.name);
