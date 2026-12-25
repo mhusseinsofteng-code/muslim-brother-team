@@ -191,6 +191,21 @@ const campaignColumns = db.prepare('PRAGMA table_info(campaigns)').all().map((co
 if (!campaignColumns.includes('is_family_campaign')) {
     db.exec('ALTER TABLE campaigns ADD COLUMN is_family_campaign INTEGER NOT NULL DEFAULT 0 CHECK (is_family_campaign IN (0, 1))');
 }
+// Monthly contributions approval status migration (for member self-submission -> supervisor approval)
+const contribColumns = db.prepare('PRAGMA table_info(monthly_contributions)').all().map((column) => column.name);
+if (!contribColumns.includes('status')) {
+    db.exec("ALTER TABLE monthly_contributions ADD COLUMN status TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('pending', 'approved'))");
+}
+// Exchange rates live-sync flag migration
+const rateColumns = db.prepare('PRAGMA table_info(exchange_rates)').all().map((column) => column.name);
+if (!rateColumns.includes('use_live_rates')) {
+    db.exec('ALTER TABLE exchange_rates ADD COLUMN use_live_rates INTEGER NOT NULL DEFAULT 1 CHECK (use_live_rates IN (0, 1))');
+}
+// Voting rounds auto-budget from monthly cycle migration
+const roundColumns = db.prepare('PRAGMA table_info(voting_rounds)').all().map((column) => column.name);
+if (!roundColumns.includes('auto_from_cycle')) {
+    db.exec('ALTER TABLE voting_rounds ADD COLUMN auto_from_cycle INTEGER NOT NULL DEFAULT 1 CHECK (auto_from_cycle IN (0, 1))');
+}
 db.prepare("INSERT OR IGNORE INTO roles(name) VALUES ('donor'), ('admin'), ('team_member'), ('supervisor')").run();
 
 // Optional production bootstrap for free-tier cloud hosts (e.g. Render.com without interactive shell):

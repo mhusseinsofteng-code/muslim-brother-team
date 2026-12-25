@@ -48,12 +48,28 @@ async function loadProfile() {
 
     const roles = (profile.roles || '').split(',').filter(Boolean);
     const isAdmin = roles.includes('admin');
+    const isSupervisor = roles.includes('supervisor');
+    const isStaff = isAdmin || isSupervisor || roles.includes('team_member');
+
     document.getElementById('profileRoleBadge').textContent = isAdmin
       ? (lang === 'tr' ? 'Yönetici' : lang === 'en' ? 'Admin' : 'مدير')
-      : (lang === 'tr' ? 'Bağışçı' : lang === 'en' ? 'Donor' : 'متبرع');
+      : isSupervisor
+        ? (lang === 'tr' ? 'Süpervizör' : lang === 'en' ? 'Supervisor' : 'مشرف')
+        : isStaff
+          ? (lang === 'tr' ? 'Ekip Üyesi' : lang === 'en' ? 'Team Member' : 'عضو فريق')
+          : (lang === 'tr' ? 'Bağışçı' : lang === 'en' ? 'Donor' : 'متبرع');
 
-    const portalLink = document.getElementById('profilePortalLink');
-    if (portalLink) portalLink.href = isAdmin ? '/admin.html' : '/donor.html';
+    const shortcuts = document.getElementById('profileRoleShortcuts');
+    if (shortcuts) {
+      const links = [];
+      if (isAdmin) links.push(`<a class="btn dark small" href="/admin.html">لوحة الإدارة</a>`);
+      else links.push(`<a class="btn dark small" href="/donor.html">${profileEscape(t('myPortal'))}</a>`);
+      if (isStaff) {
+        links.push(`<a class="btn small" href="/voting.html">بوابة التصويت</a>`);
+        links.push(`<a class="btn ghost small" href="/monthly-report.html">التقرير الشهري</a>`);
+      }
+      shortcuts.innerHTML = links.join('');
+    }
 
     const joinedDate = new Date(profile.created_at + 'Z').toLocaleDateString(lang, {
       year: 'numeric', month: 'long', day: 'numeric'

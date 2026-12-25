@@ -29,19 +29,14 @@
 
     <div id="message" hidden></div>
 
-    <nav class="admin-jump-nav" aria-label="Dashboard sections">
-      <a href="#sec-overview" data-i18n="navOverview">النظرة العامة</a>
-      <a href="#sec-team-ops">التقرير الشهري والتصويت</a>
-      <a href="#sec-families">الأسر المستفيدة</a>
-      <a href="#sec-rates">أسعار الصرف</a>
-      <a href="#sec-donations" data-i18n="navDonations">التبرعات</a>
-      <a href="#sec-campaigns" data-i18n="navCampaigns">الحملات</a>
-      <a href="#sec-users" data-i18n="navUsers">المستخدمون</a>
-      <a href="#sec-messages" data-i18n="navMessages">الرسائل</a>
-      <a href="#sec-metrics" data-i18n="navMetrics">مؤشرات الأثر</a>
-    </nav>
+    <div class="admin-tabs" id="adminTabs" role="tablist" aria-label="أقسام لوحة الإدارة">
+      <button type="button" role="tab" class="admin-tab active" data-tab="overview" aria-selected="true">النظرة العامة والتبرعات</button>
+      <button type="button" role="tab" class="admin-tab" data-tab="team" aria-selected="false">الفريق والتقرير والتصويت</button>
+      <button type="button" role="tab" class="admin-tab" data-tab="families" aria-selected="false">الأسر المستفيدة</button>
+      <button type="button" role="tab" class="admin-tab" data-tab="manage" aria-selected="false">الحملات والمستخدمون والرسائل</button>
+    </div>
 
-    <div class="stats" id="sec-overview">
+    <div class="stats" id="sec-overview" data-tab-panel="overview">
       <div class="stat finance-stat">
         <span data-i18n="approvedUsdTotal">إجمالي المقبول بالدولار</span>
         <strong id="approvedUsd" dir="ltr">$0.00</strong>
@@ -64,7 +59,7 @@
       </div>
     </div>
 
-    <section class="user-management panel" id="sec-users">
+    <section class="user-management panel" id="sec-users" data-tab-panel="manage" hidden>
       <h2 data-i18n="usersTitle">إدارة المستخدمين</h2>
       <p class="muted" data-i18n="usersHint">عرض الحسابات وتعديل الأدوار وإيقاف الحسابات عند الحاجة. لا يمكن تغيير صلاحيات المدير من هنا.</p>
 
@@ -90,7 +85,7 @@
       </div>
     </section>
 
-    <section class="panel admin-campaigns" id="sec-metrics">
+    <section class="panel admin-campaigns" id="sec-metrics" data-tab-panel="manage" hidden>
       <h2 data-i18n="impactMetricsAdmin">إحصائيات الأثر الموثقة</h2>
       <p class="muted" data-i18n="impactMetricsHint">أدخل الأرقام التي تم التحقق منها فقط. اترك الحقل فارغًا لإخفائه عن العامة.</p>
 
@@ -113,7 +108,7 @@
       </form>
     </section>
 
-    <section class="panel admin-campaigns" id="sec-campaigns">
+    <section class="panel admin-campaigns" id="sec-campaigns" data-tab-panel="manage" hidden>
       <h2 data-i18n="campaignAdmin">إدارة الحملات</h2>
 
       <form id="campaignForm" class="campaign-admin-form">
@@ -175,7 +170,7 @@
       <div id="campaignAdminList" style="margin-top:22px"></div>
     </section>
 
-    <section class="panel admin-campaigns" id="sec-rates">
+    <section class="panel admin-campaigns" id="sec-rates" data-tab-panel="team" hidden>
       <h2>أسعار الصرف المعتمدة (سوري ⇄ تركي ⇄ دولار)</h2>
       <p class="muted">يعتمد النظام هذه الأسعار لتحويل الليرة السورية إلى التركية، والتركية إلى الدولار تلقائيًا في التقرير الشهري والتبرعات.</p>
       <form id="fxRatesForm" class="campaign-admin-form">
@@ -191,13 +186,14 @@
           <label for="rateUsdPerEur">1 يورو (EUR) = كم دولار (USD)؟</label>
           <input id="rateUsdPerEur" type="number" step="0.001" min="0.1" required>
         </div>
-        <div>
-          <button class="btn dark" type="submit">حفظ أسعار الصرف</button>
+        <div class="wide form-actions">
+          <button class="btn dark" type="submit">حفظ أسعار الصرف اليدوية</button>
+          <button class="btn ghost" type="button" id="syncLiveRatesBtn">تحديث من السعر العالمي المباشر</button>
         </div>
       </form>
     </section>
 
-    <section class="panel admin-campaigns" id="sec-team-ops">
+    <section class="panel admin-campaigns" id="sec-team-ops" data-tab-panel="team" hidden>
       <div class="section-header" style="margin-bottom:14px">
         <div>
           <h2 style="margin:0">إدارة التقرير الشهري والتصويت والأعضاء</h2>
@@ -235,14 +231,18 @@
           <input id="roundTitle" type="text" placeholder="تصويت توزيع شهر ديسمبر 2026" required>
           <div class="form-grid">
             <div>
-              <label for="roundBudget">المبلغ المتاح (مثال: 7000)</label>
-              <input id="roundBudget" type="number" min="1" step="0.01" required>
+              <label for="roundBudget">المبلغ المتاح (اختياري مع التلقائي)</label>
+              <input id="roundBudget" type="number" min="1" step="0.01" placeholder="تلقائي من مجموع الشهر">
             </div>
             <div>
               <label for="roundPerFamily">حصة الأسرة (مثال: 1000)</label>
-              <input id="roundPerFamily" type="number" min="1" step="0.01" required>
+              <input id="roundPerFamily" type="number" min="1" step="0.01" value="1000" required>
             </div>
           </div>
+          <label class="inline-check" style="margin-top:10px">
+            <input type="checkbox" id="roundAutoFromCycle" checked>
+            <span>احتساب الميزانية وعدد الأسر تلقائيًا من مجموع الدورة الشهرية</span>
+          </label>
           <label for="roundCurrency">العملة</label>
           <select id="roundCurrency">
             <option value="TRY">TRY — ليرة تركية</option>
@@ -288,7 +288,7 @@
       </form>
     </section>
 
-    <section class="panel admin-campaigns" id="sec-families">
+    <section class="panel admin-campaigns" id="sec-families" data-tab-panel="families" hidden>
       <h2>إدارة الأسر المستفيدة (ترقيم تلقائي 01، 02...)</h2>
       <p class="muted">هذه البيانات سرية وتظهر فقط للإدارة والمشرفين وأعضاء الفريق داخل بوابة التصويت ولا تُعرض للعامة أبدًا.</p>
 
@@ -353,7 +353,7 @@
       </div>
     </section>
 
-    <section class="panel finance-panel">
+    <section class="panel finance-panel" data-tab-panel="overview">
       <h2 data-i18n="monthlyFinance">التبرعات المقبولة شهريًا (USD)</h2>
       <div id="monthlyChart" class="monthly-chart">
         <p class="muted" data-i18n="loading">جارٍ التحميل...</p>
@@ -361,7 +361,7 @@
       <p id="financeNotice" class="notice" hidden></p>
     </section>
 
-    <section class="panel admin-campaigns" id="sec-messages">
+    <section class="panel admin-campaigns" id="sec-messages" data-tab-panel="manage" hidden>
       <h2 data-i18n="contactMessagesTitle">رسائل التواصل الواردة</h2>
       <div class="table-wrap">
         <table>
@@ -384,7 +384,7 @@
       </div>
     </section>
 
-    <section class="section" id="sec-donations">
+    <section class="section" id="sec-donations" data-tab-panel="overview">
       <div class="table-toolbar">
         <h2 style="margin:0" data-i18n="donationLog">سجل التبرعات</h2>
         <div class="search-box">

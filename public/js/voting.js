@@ -58,10 +58,34 @@ function renderRoundPanel(round, isAdmin) {
       : '<span class="status approved">تم التوزيع ✓</span>';
 
   const eligibleFamilies = allFamilies.filter(f => !round.campaign_id || !f.campaign_id || f.campaign_id === round.campaign_id);
+  const canSeeTally = Boolean(round.canSeeTally);
+  const tallyMap = new Map((round.tally || []).map(item => [item.family_id, item]));
+
+  const liveChartRows = (round.tally || [])
+    .filter(item => item.vote_count > 0)
+    .map(item => `
+      <div class="chart-row">
+        <span>#${String(item.family_number).padStart(2, '0')} ${vEsc(item.full_name)}</span>
+        <div class="chart-track"><div class="chart-bar" style="width:${Math.max(4, item.vote_pct)}%"></div></div>
+        <strong>${item.vote_pct}% (${item.vote_count})</strong>
+      </div>
+    `).join('');
+
+  const liveChartHtml = canSeeTally
+    ? `<div class="voting-live-chart">
+        <h3>الرسم البياني المباشر لنتائج التصويت (قبل الاعتماد)</h3>
+        ${liveChartRows
+          ? `<div class="monthly-chart">${liveChartRows}</div>`
+          : '<p class="muted" style="margin:0">لم تُسجّل أصوات بعد في هذه الجولة. كن أول من يصوّت!</p>'}
+      </div>`
+    : `<div class="notice" style="margin-bottom:16px">
+        🔒 <strong>التصويت سري ومحايد:</strong> ستظهر لك النسب المئوية والرسم البياني المباشر للأسر فور اعتماد تصويتك.
+      </div>`;
 
   let bodyHtml = '';
   if (round.status === 'open') {
     bodyHtml = `
+      ${liveChartHtml}
       <div class="voting-counter-bar">
         <span>اختر حتى <strong>${round.max_selections}</strong> أسر (بواقع <strong dir="ltr">${vMoney(round.per_family_minor, round.currency)}</strong> لكل أسرة):</span>
         <strong class="voting-pill-count" data-round-counter="${round.id}">المختار: ${selectedSet.size} / ${round.max_selections}</strong>
@@ -70,6 +94,7 @@ function renderRoundPanel(round, isAdmin) {
         ${eligibleFamilies.map(f => {
           const checked = selectedSet.has(f.id);
           const num = String(f.family_number).padStart(2, '0');
+          const stats = tallyMap.get(f.id) || { vote_count: 0, vote_pct: 0 };
           const lastAssist = f.last_assisted_at
             ? `آخر مساعدة: ${new Date(f.last_assisted_at + 'Z').toLocaleDateString('ar')}`
             : 'لم تستلم سابقًا';
@@ -86,13 +111,20 @@ function renderRoundPanel(round, isAdmin) {
             ${f.financial_status ? `<p class="muted"><small>المادي: ${vEsc(f.financial_status)}</small></p>` : ''}
             ${f.family_status ? `<p class="muted"><small>الأسري: ${vEsc(f.family_status)}</small></p>` : ''}
             ${f.health_status ? `<p class="muted"><small>الصحي: ${vEsc(f.health_status)}</small></p>` : ''}
+            ${canSeeTally ? `<div class="family-vote-pct">
+              <div class="campaign-meta">
+                <small class="muted">نسبة التصويت</small>
+                <strong>${stats.vote_pct}% (${stats.vote_count})</strong>
+              </div>
+              <div class="campaign-progress"><span style="width:${stats.vote_pct}%"></span></div>
+            </div>` : ''}
             <small class="family-last-assist">${vEsc(lastAssist)}</small>
           </label>`;
         }).join('')}
       </div>
       <div class="form-actions">
-        <button type="button" class="btn dark" data-submit-vote="${round.id}">اعتماد تصويتي السري</button>
-        ${isAdmin ? `<button type="button" class="btn ghost" data-close-round="${round.id}">إغلاق التصويت وإظهار النتائج</button>` : ''}
+        <button type="button" class="btn dark" data-submit-vote="${round.id}">اعتماد تصويتي</button>
+        ${isAdmin ? `<button type="button" class="btn ghost" data-close-round="${round.id}">إغلاق التصويت وإظهار الترتيب النهائي</button>` : ''}
       </div>
     `;
   } else {
@@ -101,12 +133,13 @@ function renderRoundPanel(round, isAdmin) {
         <td><strong>#${String(t.family_number).padStart(2, '0')}</strong></td>
         <td>${vEsc(t.full_name)}</td>
         <td>${vEsc(t.region || '—')}</td>
-        <td><strong>${t.vote_count}</strong> صوت</td>
+        <td><strong>${t.vote_pct}%</strong> (${t.vote_count} صوت)</td>
         <td>${t.last_assisted_at ? new Date(t.last_assisted_at + 'Z').toLocaleDateString('ar') : '—'}</td>
       </tr>
     `).join('');
 
     bodyHtml = `
+      ${liveChartHtml}
       <div class="table-wrap" style="margin-top:14px">
         <table>
           <thead>
@@ -114,7 +147,7 @@ function renderRoundPanel(round, isAdmin) {
               <th>الرقم</th>
               <th>الأسرة</th>
               <th>المنطقة</th>
-              <th>عدد الأصوات</th>
+              <th>النسبة والأصوات</th>
               <th>آخر مساعدة</th>
             </tr>
           </thead>

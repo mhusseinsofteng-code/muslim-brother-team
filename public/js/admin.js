@@ -118,15 +118,16 @@ function renderAdminDonationsTable() {
     const tr = document.createElement('tr');
     const usd = d.amount_usd_minor == null ? '—' : money(d.amount_usd_minor, 'USD');
 
-    let actions = '—';
+    const actionBtns = [];
     if (d.status === 'pending') {
-      actions = `
-        <button class="btn small dark" type="button" data-id="${d.id}" data-status="approved" data-currency="${d.currency}">${escapeHtml(t('accept'))}</button>
-        <button class="btn small danger" type="button" data-id="${d.id}" data-status="rejected">${escapeHtml(t('reject'))}</button>
-      `;
+      actionBtns.push(`<button class="btn small dark" type="button" data-id="${d.id}" data-status="approved" data-currency="${d.currency}">${escapeHtml(t('accept'))}</button>`);
+      actionBtns.push(`<button class="btn small danger" type="button" data-id="${d.id}" data-status="rejected">${escapeHtml(t('reject'))}</button>`);
     } else if (d.status === 'approved' && d.amount_usd_minor == null) {
-      actions = `<button class="btn small ghost" type="button" data-id="${d.id}" data-legacy-rate="1" data-currency="${d.currency}">${escapeHtml(t('setHistoricalRate'))}</button>`;
+      actionBtns.push(`<button class="btn small ghost" type="button" data-id="${d.id}" data-legacy-rate="1" data-currency="${d.currency}">${escapeHtml(t('setHistoricalRate'))}</button>`);
     }
+    actionBtns.push(`<button class="btn small ghost" type="button" data-edit-donation="${d.id}" data-amount="${(d.amount_minor / 100).toFixed(2)}" data-currency="${d.currency}">تعديل</button>`);
+    actionBtns.push(`<button class="btn small danger" type="button" data-delete-donation="${d.id}">حذف</button>`);
+    const actions = actionBtns.join(' ');
 
     tr.innerHTML = `
       <td>${d.id}</td>
@@ -183,7 +184,11 @@ async function loadUsers() {
   if (!body) return;
 
   try {
-    const { users } = await api('/api/admin/users');
+    const [{ users }, membersRes] = await Promise.all([
+      api('/api/admin/users'),
+      api('/api/team/members').catch(() => ({ members: [] }))
+    ]);
+    const roster = membersRes.members || [];
     body.replaceChildren();
 
     if (!users.length) {
@@ -241,6 +246,39 @@ async function loadUsers() {
           }
         });
         actionCell.appendChild(roleSelect);
+
+        // Secure Member-Account Linking dropdown (links email to official 27-member roster without public exposure)
+        if (roster.length) {
+          const memberSelect = document.createElement('select');
+          memberSelect.className = 'user-role-select';
+          memberSelect.setAttribute('aria-label', 'ربط باسم عضو الفريق');
+          const emptyOpt = document.createElement('option');
+          emptyOpt.value = '';
+          emptyOpt.textContent = 'ربط باسم عضو...';
+          memberSelect.appendChild(emptyOpt);
+
+          roster.forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m.id;
+            opt.textContent = `${m.full_name} (${m.branch === 'syria' ? 'سوريا' : 'تركيا'})`;
+            opt.selected = Number(user.linked_member_id) === Number(m.id);
+            memberSelect.appendChild(opt);
+          });
+
+          memberSelect.addEventListener('change', async () => {
+            try {
+              await api(`/api/admin/users/${user.id}/link-member`, {
+                method: 'PATCH',
+                body: JSON.stringify({ memberId: memberSelect.value || null })
+              });
+              showMessage('message', 'تم ربط الحساب باسم العضو الرسمي بنجاح.', 'success');
+              loadUsers();
+            } catch (error) {
+              showMessage('message', error.message, 'error');
+            }
+          });
+          actionCell.appendChild(memberSelect);
+        }
 
         const statusButton = document.createElement('button');
         statusButton.type = 'button';
@@ -505,6 +543,57 @@ document.addEventListener('DOMContentLoaded', () => {
   const donationsBody = document.getElementById('donationsBody');
   if (donationsBody) {
     donationsBody.addEventListener('click', async (e) => {
+      const editDon = e.target.closest('button[data-edit-donation]');
+      if (editDon) {
+        const raw = await mbtModal.prompt({
+          title: 'تعديل مبلغ التبرع',
+          message: `أدخل المبلغ الجديد (والعملة اختياريًا مثل: 500 TRY أو 100 USD):`,
+          value: `${editDon.dataset.amount} ${editDon.dataset.currency}`,
+          inputMode: 'text'
+        });
+        if (!raw) return;
+        const parts = raw.trim().split(/\s+/);
+        const amount = Number(parts[0].replace(',', '.'));
+        const currency = ['TRY', 'SYP', 'USD', 'EUR'].includes((parts[1] || '').toUpperCase())
+          ? parts[1].toUpperCase()
+          : editDon.dataset.currency;
+        if (!Number.isFinite(amount) || amount <= 0) {
+          showMessage('message', 'أدخل مبلغًا صحيحًا أكبر من الصفر.', 'error');
+          return;
+        }
+        try {
+          await api(`/api/admin/donations/${editDon.dataset.editDonation}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ amount, currency })
+          });
+          showMessage('message', 'تم تعديل التبرع وإعادة احتساب المجموع تلقائيًا.', 'success');
+          loadAdmin();
+          loadCampaignsAdmin();
+        } catch (err) {
+          showMessage('message', err.message, 'error');
+        }
+        return;
+      }
+
+      const delDon = e.target.closest('button[data-delete-donation]');
+      if (delDon) {
+        const ok = await mbtModal.confirm({
+          title: 'حذف التبرع نهائيًا',
+          message: 'سيتم حذف هذا التبرع نهائيًا وإزالة مبلغه من الإجمالي العام وإجمالي الحملة.',
+          danger: true
+        });
+        if (!ok) return;
+        try {
+          await api(`/api/admin/donations/${delDon.dataset.deleteDonation}`, { method: 'DELETE' });
+          showMessage('message', 'تم حذف التبرع وتحديث الإجماليات.', 'success');
+          loadAdmin();
+          loadCampaignsAdmin();
+        } catch (err) {
+          showMessage('message', err.message, 'error');
+        }
+        return;
+      }
+
       const btn = e.target.closest('button[data-id]');
       if (!btn) return;
 
@@ -732,11 +821,42 @@ async function loadFamiliesAdmin() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Clean 4-tab Admin workspace switcher
+  const tabsHost = document.getElementById('adminTabs');
+  if (tabsHost) {
+    const activateTab = (tabName) => {
+      tabsHost.querySelectorAll('.admin-tab').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', String(isActive));
+      });
+      document.querySelectorAll('[data-tab-panel]').forEach(panel => {
+        panel.hidden = panel.dataset.tabPanel !== tabName;
+      });
+    };
+    tabsHost.addEventListener('click', (e) => {
+      const btn = e.target.closest('.admin-tab[data-tab]');
+      if (btn) activateTab(btn.dataset.tab);
+    });
+  }
+
   loadFxRatesAdmin();
   loadFamiliesAdmin();
   loadRoundSelectors();
 
   document.getElementById('familyCancel')?.addEventListener('click', resetFamilyForm);
+
+  document.getElementById('syncLiveRatesBtn')?.addEventListener('click', async () => {
+    try {
+      const res = await api('/api/team/rates/sync', { method: 'POST' });
+      document.getElementById('rateSypPerTry').value = res.rates.syp_per_try;
+      document.getElementById('rateTryPerUsd').value = res.rates.try_per_usd;
+      document.getElementById('rateUsdPerEur').value = res.rates.usd_per_eur;
+      showMessage('message', `تم تحديث أسعار الصرف المباشرة: 1 USD = ${res.rates.try_per_usd} TRY`, 'success');
+    } catch (err) {
+      showMessage('message', err.message, 'error');
+    }
+  });
 
   document.getElementById('fxRatesForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -797,11 +917,12 @@ document.addEventListener('DOMContentLoaded', () => {
         method: 'POST',
         body: JSON.stringify({
           title: document.getElementById('roundTitle').value.trim(),
-          totalBudget: document.getElementById('roundBudget').value,
+          totalBudget: document.getElementById('roundBudget').value || null,
           perFamily: document.getElementById('roundPerFamily').value,
           currency: document.getElementById('roundCurrency').value,
           cycleId: document.getElementById('roundCycleId')?.value || null,
-          campaignId: document.getElementById('roundCampaignId')?.value || null
+          campaignId: document.getElementById('roundCampaignId')?.value || null,
+          autoFromCycle: Boolean(document.getElementById('roundAutoFromCycle')?.checked)
         })
       });
       e.target.reset();

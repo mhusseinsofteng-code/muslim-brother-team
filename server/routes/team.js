@@ -3,11 +3,13 @@ const db = require('../db');
 const {
   requireAuth,
   requireAdmin,
+  requireSupervisor,
   requireTeamMember,
   isSupervisorOrAdmin
 } = require('../middleware/auth');
 const {
   getEffectiveRates,
+  fetchLiveRatesFromApi,
   convertMinorBoth,
   convertMinorToTry
 } = require('../services/fx');
@@ -45,11 +47,23 @@ router.patch('/rates', requireAdmin, (req, res, next) => {
 
     db.prepare(`
       UPDATE exchange_rates
-      SET syp_per_try = ?, try_per_usd = ?, usd_per_eur = ?, updated_at = datetime('now')
+      SET syp_per_try = ?, try_per_usd = ?, usd_per_eur = ?, use_live_rates = 0, updated_at = datetime('now')
       WHERE id = 1
     `).run(sypPerTry, tryPerUsd, usdPerEur);
 
     res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/rates/sync', requireAdmin, async (req, res, next) => {
+  try {
+    const synced = await fetchLiveRatesFromApi();
+    if (!synced) {
+      return res.status(503).json({ error: 'تعذر الاتصال بمزود أسعار الصرف العالمي حاليًا.' });
+    }
+    res.json({ ok: true, rates: { ...synced, source: 'live' } });
   } catch (error) {
     next(error);
   }
@@ -205,15 +219,17 @@ router.delete('/families/:id', requireAdmin, (req, res, next) => {
 // ============================================================================
 function computeCycleSummary(cycle) {
   const contribSum = db.prepare(`
-    SELECT COUNT(*) AS paidCount,
-      COALESCE(SUM(amount_try_minor), 0) AS collectedTryMinor,
-      COALESCE(SUM(amount_usd_minor), 0) AS collectedUsdMinor
+    SELECT COUNT(CASE WHEN status = 'approved' THEN 1 END) AS paidCount,
+      COUNT(CASE WHEN status = 'pending' THEN 1 END) AS pendingCount,
+      COALESCE(SUM(CASE WHEN status = 'approved' THEN amount_try_minor ELSE 0 END), 0) AS collectedTryMinor,
+      COALESCE(SUM(CASE WHEN status = 'approved' THEN amount_usd_minor ELSE 0 END), 0) AS collectedUsdMinor
     FROM monthly_contributions
     WHERE cycle_id = ?
   `).get(cycle.id);
 
   const totalMembers = db.prepare('SELECT COUNT(*) AS count FROM team_members WHERE is_active = 1').get().count;
   const paidCount = contribSum?.paidCount || 0;
+  const pendingCount = contribSum?.pendingCount || 0;
   const collectedTryMinor = contribSum?.collectedTryMinor || 0;
   const carryoverInTryMinor = Number(cycle.carryover_in_try_minor || 0);
   const totalAvailableTryMinor = carryoverInTryMinor + collectedTryMinor;
@@ -224,6 +240,7 @@ function computeCycleSummary(cycle) {
   return {
     totalMembers,
     paidCount,
+    pendingCount,
     unpaidCount: Math.max(0, totalMembers - paidCount),
     participationPct,
     carryoverInTryMinor,
@@ -330,8 +347,8 @@ router.get('/cycles/:id/report', async (req, res, next) => {
     const summary = computeCycleSummary(cycle);
 
     const rows = db.prepare(`
-      SELECT m.id, m.full_name, m.branch,
-        c.amount_minor, c.currency, c.amount_try_minor, c.amount_usd_minor, c.paid_at, c.note
+      SELECT m.id, m.full_name, m.branch, m.user_id,
+        c.amount_minor, c.currency, c.amount_try_minor, c.amount_usd_minor, c.status AS contrib_status, c.paid_at, c.note
       FROM team_members m
       LEFT JOIN monthly_contributions c ON c.member_id = m.id AND c.cycle_id = ?
       WHERE m.is_active = 1
@@ -343,7 +360,9 @@ router.get('/cycles/:id/report', async (req, res, next) => {
       id: r.id,
       full_name: r.full_name,
       branch: r.branch,
-      paid: r.amount_minor != null,
+      is_me: r.user_id === req.user.id || r.full_name.trim() === req.user.full_name.trim(),
+      paid: r.amount_minor != null && r.contrib_status === 'approved',
+      pending: r.amount_minor != null && r.contrib_status === 'pending',
       paid_at: r.paid_at || null,
       ...(canSeeAmounts ? {
         amount_minor: r.amount_minor ?? null,
@@ -378,7 +397,7 @@ router.get('/cycles/:id/report', async (req, res, next) => {
   }
 });
 
-router.post('/cycles/:id/contributions', requireAdmin, async (req, res, next) => {
+router.post('/cycles/:id/contributions', requireSupervisor, async (req, res, next) => {
   try {
     const cycleId = Number(req.params.id);
     const memberId = Number(req.body.memberId);
@@ -393,13 +412,14 @@ router.post('/cycles/:id/contributions', requireAdmin, async (req, res, next) =>
     const { amountTryMinor, amountUsdMinor } = await convertMinorBoth(amountMinor, currency);
 
     db.prepare(`
-      INSERT INTO monthly_contributions(cycle_id, member_id, amount_minor, currency, amount_try_minor, amount_usd_minor, note, recorded_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO monthly_contributions(cycle_id, member_id, amount_minor, currency, amount_try_minor, amount_usd_minor, status, note, recorded_by)
+      VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?)
       ON CONFLICT(cycle_id, member_id) DO UPDATE SET
         amount_minor = excluded.amount_minor,
         currency = excluded.currency,
         amount_try_minor = excluded.amount_try_minor,
         amount_usd_minor = excluded.amount_usd_minor,
+        status = 'approved',
         note = excluded.note,
         paid_at = datetime('now'),
         recorded_by = excluded.recorded_by
@@ -411,7 +431,64 @@ router.post('/cycles/:id/contributions', requireAdmin, async (req, res, next) =>
   }
 });
 
-router.delete('/cycles/:id/contributions/:memberId', requireAdmin, (req, res, next) => {
+// Member self-submits their monthly contribution -> waits for supervisor/admin approval
+router.post('/cycles/:id/my-contribution', async (req, res, next) => {
+  try {
+    const cycleId = Number(req.params.id);
+    const amount = Number(req.body.amount);
+    const currency = VALID_CURRENCIES.includes(req.body.currency) ? req.body.currency : 'TRY';
+
+    if (!Number.isInteger(cycleId) || !Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ error: 'أدخل مبلغًا صحيحًا أكبر من الصفر.' });
+    }
+
+    let member = db.prepare('SELECT id FROM team_members WHERE user_id = ? AND is_active = 1').get(req.user.id);
+    if (!member) {
+      member = db.prepare('SELECT id FROM team_members WHERE LOWER(TRIM(full_name)) = LOWER(TRIM(?)) AND is_active = 1').get(req.user.full_name);
+      if (member) {
+        db.prepare('UPDATE team_members SET user_id = ? WHERE id = ?').run(req.user.id, member.id);
+      }
+    }
+    if (!member) {
+      return res.status(404).json({ error: 'اسم حسابك غير مربوط بقائمة أعضاء الفريق بعد. تأكد من تطابق الاسم أو تواصل مع الإدارة.' });
+    }
+
+    const amountMinor = Math.round(amount * 100);
+    const { amountTryMinor, amountUsdMinor } = await convertMinorBoth(amountMinor, currency);
+
+    db.prepare(`
+      INSERT INTO monthly_contributions(cycle_id, member_id, amount_minor, currency, amount_try_minor, amount_usd_minor, status, note, recorded_by)
+      VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+      ON CONFLICT(cycle_id, member_id) DO UPDATE SET
+        amount_minor = excluded.amount_minor,
+        currency = excluded.currency,
+        amount_try_minor = excluded.amount_try_minor,
+        amount_usd_minor = excluded.amount_usd_minor,
+        status = 'pending',
+        note = excluded.note,
+        paid_at = datetime('now'),
+        recorded_by = excluded.recorded_by
+    `).run(cycleId, member.id, amountMinor, currency, amountTryMinor, amountUsdMinor, (req.body.note || '').trim() || null, req.user.id);
+
+    res.status(201).json({ ok: true, status: 'pending' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/cycles/:id/contributions/:memberId/approve', requireSupervisor, (req, res, next) => {
+  try {
+    const result = db.prepare(
+      "UPDATE monthly_contributions SET status = 'approved' WHERE cycle_id = ? AND member_id = ?"
+    ).run(Number(req.params.id), Number(req.params.memberId));
+    if (!result.changes) return res.status(404).json({ error: 'لم يُعثر على المساهمة.' });
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/cycles/:id/contributions/:memberId', requireSupervisor, (req, res, next) => {
   try {
     db.prepare('DELETE FROM monthly_contributions WHERE cycle_id = ? AND member_id = ?')
       .run(Number(req.params.id), Number(req.params.memberId));
@@ -424,9 +501,26 @@ router.delete('/cycles/:id/contributions/:memberId', requireAdmin, (req, res, ne
 // ============================================================================
 // 5. Monthly Family Voting Rounds (Secret Ballot while open)
 // ============================================================================
+function resolveEffectiveRoundBudget(round) {
+  let effectiveBudgetMinor = Number(round.total_budget_minor || 0);
+  let effectiveMaxSelections = Number(round.max_selections || 1);
+
+  if (round.auto_from_cycle && round.cycle_id && round.currency === 'TRY') {
+    const cycle = db.prepare('SELECT * FROM monthly_cycles WHERE id = ?').get(round.cycle_id);
+    if (cycle) {
+      const sum = computeCycleSummary(cycle);
+      if (sum.totalAvailableTryMinor > 0) {
+        effectiveBudgetMinor = sum.totalAvailableTryMinor;
+        effectiveMaxSelections = Math.max(1, Math.floor(effectiveBudgetMinor / Math.max(1, round.per_family_minor)));
+      }
+    }
+  }
+  return { effectiveBudgetMinor, effectiveMaxSelections };
+}
+
 router.get('/voting/rounds', (req, res, next) => {
   try {
-    const canSeeLiveCounts = isSupervisorOrAdmin(req.user);
+    const canSeeLiveBeforeVote = isSupervisorOrAdmin(req.user);
     const rounds = db.prepare(`
       SELECT vr.*, c.title AS campaign_title, mc.month_key AS cycle_month
       FROM voting_rounds vr
@@ -436,6 +530,8 @@ router.get('/voting/rounds', (req, res, next) => {
     `).all();
 
     const enriched = rounds.map(r => {
+      const { effectiveBudgetMinor, effectiveMaxSelections } = resolveEffectiveRoundBudget(r);
+
       const myVotes = db.prepare(
         'SELECT family_id FROM round_votes WHERE round_id = ? AND voter_user_id = ?'
       ).all(r.id, req.user.id).map(v => v.family_id);
@@ -444,9 +540,16 @@ router.get('/voting/rounds', (req, res, next) => {
         'SELECT COUNT(DISTINCT voter_user_id) AS count FROM round_votes WHERE round_id = ?'
       ).get(r.id).count;
 
+      const totalVotesCast = db.prepare(
+        'SELECT COUNT(*) AS count FROM round_votes WHERE round_id = ?'
+      ).get(r.id).count;
+
+      // Secret-until-voted: reveal live percentages only after member votes (or for supervisors/admins, or once closed)
+      const canSeeTally = r.status !== 'open' || canSeeLiveBeforeVote || myVotes.length > 0;
+
       let tally = null;
-      if (r.status !== 'open' || canSeeLiveCounts) {
-        tally = db.prepare(`
+      if (canSeeTally) {
+        const rawTally = db.prepare(`
           SELECT f.id AS family_id, f.family_number, f.full_name, f.region, f.members_count,
             f.last_assisted_at, COUNT(rv.voter_user_id) AS vote_count
           FROM families f
@@ -455,6 +558,12 @@ router.get('/voting/rounds', (req, res, next) => {
           GROUP BY f.id
           ORDER BY vote_count DESC, COALESCE(f.last_assisted_at, '1970-01-01') ASC, f.family_number ASC
         `).all(r.id, r.campaign_id, r.campaign_id);
+
+        tally = rawTally.map(item => ({
+          ...item,
+          vote_pct: voterCount > 0 ? Math.round((item.vote_count / voterCount) * 100) : 0,
+          share_pct: totalVotesCast > 0 ? Math.round((item.vote_count / totalVotesCast) * 100) : 0
+        }));
       }
 
       const winners = r.status === 'distributed'
@@ -467,7 +576,16 @@ router.get('/voting/rounds', (req, res, next) => {
           `).all(r.id)
         : [];
 
-      return { ...r, myVotes, voterCount, tally, winners };
+      return {
+        ...r,
+        total_budget_minor: effectiveBudgetMinor,
+        max_selections: effectiveMaxSelections,
+        myVotes,
+        voterCount,
+        canSeeTally,
+        tally,
+        winners
+      };
     });
 
     res.set('Cache-Control', 'no-store');
@@ -480,22 +598,36 @@ router.get('/voting/rounds', (req, res, next) => {
 router.post('/voting/rounds', requireAdmin, (req, res, next) => {
   try {
     const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
-    const totalBudget = Number(req.body.totalBudget);
     const perFamily = Number(req.body.perFamily);
     const currency = VALID_CURRENCIES.includes(req.body.currency) ? req.body.currency : 'TRY';
     const cycleId = req.body.cycleId ? Number(req.body.cycleId) : null;
     const campaignId = req.body.campaignId ? Number(req.body.campaignId) : null;
+    const autoFromCycle = req.body.autoFromCycle ? 1 : 0;
 
-    if (title.length < 2 || !Number.isFinite(totalBudget) || totalBudget <= 0 || !Number.isFinite(perFamily) || perFamily <= 0) {
-      return res.status(400).json({ error: 'أدخل عنوان الجولة والمبلغ المتاح وحصة العائلة بشكل صحيح.' });
+    let totalBudget = Number(req.body.totalBudget || 0);
+    if (autoFromCycle && cycleId && currency === 'TRY') {
+      const cycle = db.prepare('SELECT * FROM monthly_cycles WHERE id = ?').get(cycleId);
+      if (cycle) {
+        const sum = computeCycleSummary(cycle);
+        if (sum.totalAvailableTryMinor > 0) {
+          totalBudget = sum.totalAvailableTryMinor / 100;
+        }
+      }
+    }
+    if (!Number.isFinite(totalBudget) || totalBudget <= 0) {
+      totalBudget = perFamily; // Allow opening round before first monthly payment arrives
+    }
+
+    if (title.length < 2 || !Number.isFinite(perFamily) || perFamily <= 0) {
+      return res.status(400).json({ error: 'أدخل عنوان الجولة وحصة الأسرة بشكل صحيح.' });
     }
 
     const computedMax = Math.max(1, Math.floor(totalBudget / perFamily));
     const maxSelections = req.body.maxSelections ? Math.max(1, Number(req.body.maxSelections)) : computedMax;
 
     const result = db.prepare(`
-      INSERT INTO voting_rounds(cycle_id, campaign_id, title, total_budget_minor, per_family_minor, currency, max_selections, closes_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO voting_rounds(cycle_id, campaign_id, title, total_budget_minor, per_family_minor, currency, max_selections, auto_from_cycle, closes_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       cycleId,
       campaignId,
@@ -504,6 +636,7 @@ router.post('/voting/rounds', requireAdmin, (req, res, next) => {
       Math.round(perFamily * 100),
       currency,
       maxSelections,
+      autoFromCycle,
       (req.body.closesAt || '').trim() || null
     );
 
@@ -520,14 +653,15 @@ router.post('/voting/rounds/:id/vote', (req, res, next) => {
     if (!round) return res.status(404).json({ error: 'جولة التصويت غير موجودة.' });
     if (round.status !== 'open') return res.status(400).json({ error: 'التصويت مغلق لهذه الجولة.' });
 
+    const { effectiveMaxSelections } = resolveEffectiveRoundBudget(round);
     const rawIds = Array.isArray(req.body.familyIds) ? req.body.familyIds : [];
     const familyIds = [...new Set(rawIds.map(Number).filter(n => Number.isInteger(n) && n > 0))];
 
     if (familyIds.length === 0) {
       return res.status(400).json({ error: 'اختر عائلة واحدة على الأقل.' });
     }
-    if (familyIds.length > round.max_selections) {
-      return res.status(400).json({ error: `الحد الأقصى للاختيار في هذه الجولة هو ${round.max_selections} عائلات.` });
+    if (familyIds.length > effectiveMaxSelections) {
+      return res.status(400).json({ error: `الحد الأقصى للاختيار في هذه الجولة هو ${effectiveMaxSelections} أسر.` });
     }
 
     const saveVotes = db.transaction(() => {

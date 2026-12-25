@@ -62,7 +62,7 @@ function buildWhatsappText(data, currency) {
 function renderReport() {
   if (!currentReportData) return;
   const { cycle, summary, rates, canSeeAmounts, members, distributions } = currentReportData;
-  const isAdmin = currentUserRoles.includes('admin');
+  const isSupervisor = currentUserRoles.includes('admin') || currentUserRoles.includes('supervisor');
   const currency = document.getElementById('displayCurrency').value || cycle.report_currency || 'TRY';
   const hideToggle = document.getElementById('hideAmountsToggle');
   const showAmounts = canSeeAmounts && !(hideToggle && hideToggle.checked);
@@ -70,8 +70,9 @@ function renderReport() {
   document.getElementById('reportTitle').textContent = cycle.title;
   document.getElementById('reportMeta').textContent =
     `الدورة: ${cycle.month_key}` + (cycle.collection_date ? `  •  تاريخ الجمع: ${cycle.collection_date}` : '');
+  const sourceLabel = rates.source === 'live' ? 'مباشر' : 'يدوي';
   document.getElementById('reportRatesText').textContent =
-    `1 TRY = ${rates.syp_per_try} SYP  |  1 USD = ${rates.try_per_usd} TRY`;
+    `1 TRY = ${rates.syp_per_try} SYP  |  1 USD = ${rates.try_per_usd} TRY (${sourceLabel})`;
 
   document.getElementById('kpiCarryover').textContent = formatFromTryMinor(summary.carryoverInTryMinor, currency, rates);
   document.getElementById('kpiCollected').textContent = formatFromTryMinor(summary.collectedTryMinor, currency, rates);
@@ -87,38 +88,61 @@ function renderReport() {
   document.getElementById('participationBar').style.width = `${summary.participationPct}%`;
 
   document.querySelectorAll('.amount-col').forEach(th => { th.hidden = !showAmounts; });
-  document.querySelectorAll('.admin-col').forEach(th => { th.hidden = !isAdmin; });
+  document.querySelectorAll('.admin-col').forEach(th => { th.hidden = !isSupervisor; });
 
-  const renderBranch = (branchKey, tbodyId, badgeId) => {
-    const list = members.filter(m => m.branch === branchKey);
-    const paidCount = list.filter(m => m.paid).length;
-    document.getElementById(badgeId).textContent = `${paidCount} / ${list.length}`;
+  const paidList = members.filter(m => m.paid);
+  const waitingList = members.filter(m => !m.paid);
 
-    const tbody = document.getElementById(tbodyId);
-    tbody.innerHTML = list.map((m, idx) => {
-      const amountCell = showAmounts
-        ? `<td dir="ltr">${m.paid ? formatOriginalAmount(m.amount_minor, m.currency) : '—'}</td>`
-        : '';
-      const adminCell = isAdmin
-        ? `<td class="no-print">
-            <button type="button" class="btn small ${m.paid ? 'ghost' : 'dark'}" data-record-member="${m.id}" data-member-name="${repEscape(m.full_name)}" data-branch="${m.branch}">
-              ${m.paid ? 'تعديل' : 'تسجيل دفع'}
-            </button>
-            ${m.paid ? `<button type="button" class="btn small danger" data-clear-member="${m.id}">إلغاء</button>` : ''}
-          </td>`
-        : '';
-      return `<tr>
-        <td>${idx + 1}</td>
-        <td><strong>${repEscape(m.full_name)}</strong></td>
-        <td><span class="status ${m.paid ? 'approved' : ''}">${m.paid ? 'تم الدفع ✓' : 'لم يُدفع بعد'}</span></td>
-        ${amountCell}
-        ${adminCell}
-      </tr>`;
-    }).join('');
-  };
+  document.getElementById('paidListBadge').textContent = `${paidList.length}`;
+  document.getElementById('waitingListBadge').textContent = `${waitingList.length}`;
 
-  renderBranch('turkey', 'turkeyMembersBody', 'turkeyBranchBadge');
-  renderBranch('syria', 'syriaMembersBody', 'syriaBranchBadge');
+  const branchLabel = (b) => (b === 'syria' ? 'سوريا' : 'تركيا');
+
+  const paidBody = document.getElementById('paidMembersBody');
+  paidBody.innerHTML = paidList.length
+    ? paidList.map(m => {
+        const amountCell = showAmounts ? `<td dir="ltr">${formatOriginalAmount(m.amount_minor, m.currency)}</td>` : '';
+        const adminCell = isSupervisor
+          ? `<td class="no-print" style="white-space:nowrap">
+              <button type="button" class="btn small ghost" data-record-member="${m.id}" data-member-name="${repEscape(m.full_name)}" data-branch="${m.branch}">تعديل</button>
+              <button type="button" class="btn small danger" data-clear-member="${m.id}">حذف</button>
+            </td>`
+          : '';
+        return `<tr>
+          <td><strong>✅ ${repEscape(m.full_name)}</strong>${m.is_me ? ' <small class="muted">(أنت)</small>' : ''}</td>
+          <td><small class="campaign-donors-pill">${branchLabel(m.branch)}</small></td>
+          ${amountCell}
+          ${adminCell}
+        </tr>`;
+      }).join('')
+    : `<tr><td colspan="4" class="muted">لم تُسجّل مساهمات معتمدة بعد في هذا الشهر.</td></tr>`;
+
+  const waitingBody = document.getElementById('waitingMembersBody');
+  waitingBody.innerHTML = waitingList.length
+    ? waitingList.map(m => {
+        const amountCell = showAmounts
+          ? `<td dir="ltr">${m.pending ? formatOriginalAmount(m.amount_minor, m.currency) : '—'}</td>`
+          : '';
+        const adminCell = isSupervisor
+          ? `<td class="no-print" style="white-space:nowrap">
+              ${m.pending ? `<button type="button" class="btn small dark" data-approve-member="${m.id}">قبول ✓</button>` : ''}
+              <button type="button" class="btn small ${m.pending ? 'ghost' : 'dark'}" data-record-member="${m.id}" data-member-name="${repEscape(m.full_name)}" data-branch="${m.branch}">
+                ${m.pending ? 'تعديل' : 'تسجيل دفع'}
+              </button>
+              ${m.pending ? `<button type="button" class="btn small danger" data-clear-member="${m.id}">حذف</button>` : ''}
+            </td>`
+          : '';
+        return `<tr>
+          <td><strong>${repEscape(m.full_name)}</strong>${m.is_me ? ' <small class="muted">(أنت)</small>' : ''}</td>
+          <td>
+            <small class="campaign-donors-pill">${branchLabel(m.branch)}</small>
+            ${m.pending ? '<span class="status" style="margin-inline-start:4px">بانتظار القبول</span>' : ''}
+          </td>
+          ${amountCell}
+          ${adminCell}
+        </tr>`;
+      }).join('')
+    : `<tr><td colspan="4" class="muted">ما شاء الله! ساهم جميع الأعضاء هذا الشهر 🎉</td></tr>`;
 
   const distSec = document.getElementById('distributionsSection');
   const distList = document.getElementById('distributionsList');
@@ -223,8 +247,48 @@ async function initMonthlyReport() {
       }
     });
 
-    // Admin inline payment recording
+    document.getElementById('myContributionBtn')?.addEventListener('click', async () => {
+      const raw = await mbtModal.prompt({
+        title: 'إرسال مساهمتك لهذا الشهر',
+        message: 'أدخل المبلغ الذي دفعته مع العملة (مثال: 500 TRY أو 100000 SYP أو 20 USD) ليتم إرساله لقبول المشرف:',
+        placeholder: '500 TRY',
+        inputMode: 'text'
+      });
+      if (!raw) return;
+      const parts = raw.trim().split(/\s+/);
+      const amount = Number(parts[0].replace(',', '.'));
+      const currency = ['TRY', 'SYP', 'USD', 'EUR'].includes((parts[1] || '').toUpperCase())
+        ? parts[1].toUpperCase()
+        : 'TRY';
+      if (!Number.isFinite(amount) || amount <= 0) {
+        showMessage('reportMessage', 'أدخل مبلغًا صحيحًا أكبر من الصفر.', 'error');
+        return;
+      }
+      try {
+        await api(`/api/team/cycles/${select.value}/my-contribution`, {
+          method: 'POST',
+          body: JSON.stringify({ amount, currency })
+        });
+        showMessage('reportMessage', 'تم إرسال مساهمتك وهي الآن بانتظار قبول المشرف.', 'success');
+        await loadCycleReport(select.value);
+      } catch (err) {
+        showMessage('reportMessage', err.message, 'error');
+      }
+    });
+
+    // Supervisor/Admin inline payment approval, recording & deletion
     document.getElementById('pdfSheet').addEventListener('click', async (e) => {
+      const approveBtn = e.target.closest('[data-approve-member]');
+      if (approveBtn) {
+        try {
+          await api(`/api/team/cycles/${select.value}/contributions/${approveBtn.dataset.approveMember}/approve`, { method: 'PATCH' });
+          showMessage('reportMessage', 'تم قبول المساهمة واحتسابها في التقرير الشهري.', 'success');
+          await loadCycleReport(select.value);
+        } catch (err) {
+          showMessage('reportMessage', err.message, 'error');
+        }
+        return;
+      }
       const recBtn = e.target.closest('[data-record-member]');
       if (recBtn) {
         const defaultCurrency = recBtn.dataset.branch === 'syria' ? 'SYP' : 'TRY';

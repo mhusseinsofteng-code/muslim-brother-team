@@ -32,6 +32,7 @@
           <input type="checkbox" id="hideAmountsToggle" checked>
           <span>إخفاء المبالغ الفردية (نسخة الفريق)</span>
         </label>
+        <button type="button" class="btn small" id="myContributionBtn">أرسل مساهمتي لهذا الشهر</button>
         <button type="button" class="btn ghost small" id="editDistributedBtn" hidden>تعديل المبلغ المُرسل</button>
         <button type="button" class="btn ghost small" id="copyWhatsappBtn">نسخ رسالة الواتساب</button>
         <a class="btn ghost small" id="openWhatsappBtn" href="#" target="_blank" rel="noopener">فتح في واتساب</a>
@@ -89,45 +90,47 @@
         </div>
       </section>
 
-      <section class="pdf-section" id="turkeyBranchSection">
-        <div class="pdf-section-head">
-          <h2>فرع تركيا</h2>
-          <span class="status approved" id="turkeyBranchBadge">0 / 0</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>اسم العضو</th>
-                <th>الحالة</th>
-                <th class="amount-col" hidden>المبلغ</th>
-                <th class="admin-col no-print" hidden>تسجيل سريع</th>
-              </tr>
-            </thead>
-            <tbody id="turkeyMembersBody"></tbody>
-          </table>
-        </div>
-      </section>
+      <section class="pdf-section">
+        <div class="live-status-board">
+          <div class="status-board-col">
+            <div class="pdf-section-head">
+              <h2>قائمة المساهمين (تم الدفع ✅)</h2>
+              <span class="status approved" id="paidListBadge">0</span>
+            </div>
+            <div class="table-wrap">
+              <table class="compact-table">
+                <thead>
+                  <tr>
+                    <th>العضو</th>
+                    <th>الفرع</th>
+                    <th class="amount-col" hidden>المبلغ</th>
+                    <th class="admin-col no-print" hidden>إجراء</th>
+                  </tr>
+                </thead>
+                <tbody id="paidMembersBody"></tbody>
+              </table>
+            </div>
+          </div>
 
-      <section class="pdf-section" id="syriaBranchSection">
-        <div class="pdf-section-head">
-          <h2>فرع سوريا</h2>
-          <span class="status approved" id="syriaBranchBadge">0 / 0</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>اسم العضو</th>
-                <th>الحالة</th>
-                <th class="amount-col" hidden>المبلغ</th>
-                <th class="admin-col no-print" hidden>تسجيل سريع</th>
-              </tr>
-            </thead>
-            <tbody id="syriaMembersBody"></tbody>
-          </table>
+          <div class="status-board-col">
+            <div class="pdf-section-head">
+              <h2>قائمة الانتظار (لم يُدفع بعد ⏳)</h2>
+              <span class="status" id="waitingListBadge">0</span>
+            </div>
+            <div class="table-wrap">
+              <table class="compact-table">
+                <thead>
+                  <tr>
+                    <th>العضو</th>
+                    <th>الفرع / الحالة</th>
+                    <th class="amount-col" hidden>المبلغ</th>
+                    <th class="admin-col no-print" hidden>إجراء</th>
+                  </tr>
+                </thead>
+                <tbody id="waitingMembersBody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </section>
 

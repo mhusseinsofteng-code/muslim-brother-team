@@ -235,11 +235,53 @@ router.patch('/donations/:id/status', async (req, res, next) => {
   }
 });
 
+// Edit an existing donation's amount/currency and auto-recalculate USD equivalent
+router.patch('/donations/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT * FROM donations WHERE id = ?').get(id);
+    if (!current) return res.status(404).json({ error: 'التبرع غير موجود.' });
+
+    const amount = Number(req.body.amount);
+    const currency = ['TRY', 'SYP', 'USD', 'EUR'].includes(req.body.currency) ? req.body.currency : current.currency;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) {
+      return res.status(400).json({ error: 'أدخل مبلغًا صحيحًا أكبر من الصفر.' });
+    }
+
+    const amountMinor = Math.round(amount * 100);
+    const { fxRateToUsd, amountUsdMinor } = await convertMinorToUsd(amountMinor, currency);
+
+    db.prepare(`
+      UPDATE donations
+      SET amount_minor = ?, currency = ?, fx_rate_to_usd = ?, amount_usd_minor = ?
+      WHERE id = ?
+    `).run(amountMinor, currency, fxRateToUsd, amountUsdMinor, id);
+
+    res.json({ ok: true, amountMinor, currency, amountUsdMinor });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Delete a donation completely so its amount is immediately removed from all totals
+router.delete('/donations/:id', (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const result = db.prepare('DELETE FROM donations WHERE id = ?').run(id);
+    if (!result.changes) return res.status(404).json({ error: 'التبرع غير موجود.' });
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get('/users', (req, res, next) => {
   try {
     const users = db.prepare(`
       SELECT u.id, u.full_name, u.email, u.is_active, u.created_at,
-        GROUP_CONCAT(r.name, ',') AS roles
+        GROUP_CONCAT(r.name, ',') AS roles,
+        (SELECT tm.id FROM team_members tm WHERE tm.user_id = u.id AND tm.is_active = 1 LIMIT 1) AS linked_member_id,
+        (SELECT tm.full_name FROM team_members tm WHERE tm.user_id = u.id AND tm.is_active = 1 LIMIT 1) AS linked_member_name
       FROM users u
       LEFT JOIN user_roles ur ON ur.user_id = u.id
       LEFT JOIN roles r ON r.id = ur.role_id
@@ -247,6 +289,32 @@ router.get('/users', (req, res, next) => {
       ORDER BY u.id DESC
     `).all();
     res.json({ users });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Securely link a registered user account to one of the official pre-loaded team_members
+router.patch('/users/:id/link-member', (req, res, next) => {
+  try {
+    const userId = Number(req.params.id);
+    const memberId = req.body.memberId === '' || req.body.memberId == null ? null : Number(req.body.memberId);
+    if (!Number.isInteger(userId)) {
+      return res.status(400).json({ error: 'معرّف المستخدم غير صالح.' });
+    }
+
+    const linkTx = db.transaction(() => {
+      db.prepare('UPDATE team_members SET user_id = NULL WHERE user_id = ?').run(userId);
+      if (memberId !== null) {
+        const member = db.prepare('SELECT id, full_name FROM team_members WHERE id = ? AND is_active = 1').get(memberId);
+        if (!member) throw Object.assign(new Error('العضو غير موجود في القائمة.'), { status: 404 });
+        db.prepare('UPDATE team_members SET user_id = ? WHERE id = ?').run(userId, memberId);
+        // Sync user's display name to the official roster name cleanly
+        db.prepare('UPDATE users SET full_name = ? WHERE id = ?').run(member.full_name, userId);
+      }
+    });
+    linkTx();
+    res.json({ ok: true });
   } catch (error) {
     next(error);
   }

@@ -244,14 +244,45 @@
         const labelProfile = typeof t === 'function' ? t('myProfile') : 'ملفي';
         const labelPortal = typeof t === 'function' ? t('myPortal') : 'لوحتي';
         const labelLogout = typeof t === 'function' ? t('logout') : 'تسجيل الخروج';
+        const firstName = String(user.full_name || '').trim().split(/\s+/)[0] || labelProfile;
 
         slot.innerHTML = `
-          ${isStaff ? `<a class="btn small secondary" href="/voting.html">التصويت</a>` : ''}
-          ${isStaff ? `<a class="btn small secondary" href="/monthly-report.html">التقرير</a>` : ''}
-          <a class="btn small secondary" href="/profile.html" data-i18n="myProfile">${labelProfile}</a>
-          <a class="btn small" href="${portalHref}" data-i18n="myPortal">${labelPortal}</a>
-          <button type="button" class="nav-logout" id="${mode === 'dashboard' ? 'logout' : 'navPublicLogout'}" data-i18n="logout">${labelLogout}</button>
+          <div class="user-menu" id="userMenu">
+            <button type="button" class="btn small user-menu-trigger" id="userMenuBtn" aria-expanded="false" aria-haspopup="menu">
+              <span class="user-menu-name">${firstName}</span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="user-menu-dropdown" id="userMenuDropdown" role="menu" hidden>
+              <a role="menuitem" href="${portalHref}" data-i18n="myPortal">${labelPortal}</a>
+              ${isStaff ? `<a role="menuitem" href="/voting.html">بوابة التصويت</a>` : ''}
+              ${isStaff ? `<a role="menuitem" href="/monthly-report.html">التقرير الشهري (PDF)</a>` : ''}
+              <a role="menuitem" href="/profile.html" data-i18n="myProfile">${labelProfile}</a>
+              <hr class="user-menu-divider">
+              <button type="button" role="menuitem" class="user-menu-logout" id="${mode === 'dashboard' ? 'logout' : 'navPublicLogout'}" data-i18n="logout">${labelLogout}</button>
+            </div>
+          </div>
         `;
+
+        const trigger = slot.querySelector('#userMenuBtn');
+        const dropdown = slot.querySelector('#userMenuDropdown');
+        if (trigger && dropdown) {
+          const closeMenu = () => {
+            dropdown.hidden = true;
+            trigger.setAttribute('aria-expanded', 'false');
+          };
+          trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const open = dropdown.hidden;
+            dropdown.hidden = !open;
+            trigger.setAttribute('aria-expanded', String(open));
+          });
+          document.addEventListener('click', (e) => {
+            if (!slot.contains(e.target)) closeMenu();
+          });
+          document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeMenu();
+          });
+        }
 
         // Also update any Hero/CTA login links on the page to point directly to the portal!
         document.querySelectorAll('a[href="/login.html"][data-i18n="enter"]').forEach(link => {
@@ -260,7 +291,7 @@
           link.dataset.i18n = 'myPortal';
         });
 
-        const logoutBtn = slot.querySelector('.nav-logout');
+        const logoutBtn = slot.querySelector('.user-menu-logout');
         if (logoutBtn) {
           logoutBtn.addEventListener('click', async () => {
             await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
