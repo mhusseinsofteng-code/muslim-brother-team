@@ -13,6 +13,7 @@ const {
   convertMinorBoth,
   convertMinorToTry
 } = require('../services/fx');
+const { buildRecordI18n, parseI18n } = require('../services/translator');
 
 const router = express.Router();
 router.use(requireAuth, requireTeamMember);
@@ -118,19 +119,24 @@ router.get('/families', (req, res, next) => {
   try {
     const families = db.prepare(`
       SELECT f.id, f.family_number, f.full_name, f.region, f.members_count,
-        f.financial_status, f.family_status, f.health_status, f.notes,
-        f.campaign_id, c.title AS campaign_title, f.status, f.last_assisted_at, f.created_at
+        f.financial_status, f.family_status, f.health_status, f.notes, f.i18n_json,
+        f.campaign_id, c.title AS campaign_title, c.i18n_json AS campaign_i18n_json,
+        f.status, f.last_assisted_at, f.created_at
       FROM families f
       LEFT JOIN campaigns c ON c.id = f.campaign_id
       ORDER BY f.family_number ASC
-    `).all();
+    `).all().map(f => ({
+      ...f,
+      i18n: parseI18n(f.i18n_json),
+      campaign_i18n: parseI18n(f.campaign_i18n_json)
+    }));
     res.json({ families });
   } catch (error) {
     next(error);
   }
 });
 
-router.post('/families', requireAdmin, (req, res, next) => {
+router.post('/families', requireAdmin, async (req, res, next) => {
   try {
     const fullName = typeof req.body.fullName === 'string' ? req.body.fullName.trim() : '';
     if (fullName.length < 2 || fullName.length > 140) {
@@ -146,21 +152,37 @@ router.post('/families', requireAdmin, (req, res, next) => {
       ? null
       : Number(req.body.campaignId);
 
+    const region = (req.body.region || '').trim() || null;
+    const financialStatus = (req.body.financialStatus || '').trim() || null;
+    const familyStatus = (req.body.familyStatus || '').trim() || null;
+    const healthStatus = (req.body.healthStatus || '').trim() || null;
+    const notes = (req.body.notes || '').trim() || null;
+
+    const i18nJson = await buildRecordI18n({
+      full_name: fullName,
+      region: region || '',
+      financial_status: financialStatus || '',
+      family_status: familyStatus || '',
+      health_status: healthStatus || '',
+      notes: notes || ''
+    });
+
     const result = db.prepare(`
       INSERT INTO families(
         family_number, full_name, region, members_count,
-        financial_status, family_status, health_status, notes, campaign_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        financial_status, family_status, health_status, notes, campaign_id, i18n_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       nextNumber,
       fullName,
-      (req.body.region || '').trim() || null,
+      region,
       Number.isInteger(membersCount) && membersCount >= 0 ? membersCount : null,
-      (req.body.financialStatus || '').trim() || null,
-      (req.body.familyStatus || '').trim() || null,
-      (req.body.healthStatus || '').trim() || null,
-      (req.body.notes || '').trim() || null,
-      Number.isInteger(campaignId) ? campaignId : null
+      financialStatus,
+      familyStatus,
+      healthStatus,
+      notes,
+      Number.isInteger(campaignId) ? campaignId : null,
+      i18nJson
     );
 
     res.status(201).json({ id: result.lastInsertRowid, family_number: nextNumber });
@@ -169,7 +191,7 @@ router.post('/families', requireAdmin, (req, res, next) => {
   }
 });
 
-router.patch('/families/:id', requireAdmin, (req, res, next) => {
+router.patch('/families/:id', requireAdmin, async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const current = db.prepare('SELECT * FROM families WHERE id = ?').get(id);
@@ -180,21 +202,36 @@ router.patch('/families/:id', requireAdmin, (req, res, next) => {
     const membersCount = req.body.membersCount === undefined
       ? current.members_count
       : (req.body.membersCount === '' || req.body.membersCount === null ? null : Number(req.body.membersCount));
+    const region = req.body.region !== undefined ? (String(req.body.region).trim() || null) : current.region;
+    const financialStatus = req.body.financialStatus !== undefined ? (String(req.body.financialStatus).trim() || null) : current.financial_status;
+    const familyStatus = req.body.familyStatus !== undefined ? (String(req.body.familyStatus).trim() || null) : current.family_status;
+    const healthStatus = req.body.healthStatus !== undefined ? (String(req.body.healthStatus).trim() || null) : current.health_status;
+    const notes = req.body.notes !== undefined ? (String(req.body.notes).trim() || null) : current.notes;
+
+    const i18nJson = await buildRecordI18n({
+      full_name: fullName,
+      region: region || '',
+      financial_status: financialStatus || '',
+      family_status: familyStatus || '',
+      health_status: healthStatus || '',
+      notes: notes || ''
+    });
 
     db.prepare(`
       UPDATE families
       SET full_name = ?, region = ?, members_count = ?, financial_status = ?,
-          family_status = ?, health_status = ?, notes = ?, status = ?
+          family_status = ?, health_status = ?, notes = ?, status = ?, i18n_json = ?
       WHERE id = ?
     `).run(
       fullName,
-      req.body.region !== undefined ? (String(req.body.region).trim() || null) : current.region,
+      region,
       membersCount,
-      req.body.financialStatus !== undefined ? (String(req.body.financialStatus).trim() || null) : current.financial_status,
-      req.body.familyStatus !== undefined ? (String(req.body.familyStatus).trim() || null) : current.family_status,
-      req.body.healthStatus !== undefined ? (String(req.body.healthStatus).trim() || null) : current.health_status,
-      req.body.notes !== undefined ? (String(req.body.notes).trim() || null) : current.notes,
+      financialStatus,
+      familyStatus,
+      healthStatus,
+      notes,
       status,
+      i18nJson,
       id
     );
     res.json({ ok: true });
@@ -235,7 +272,9 @@ function computeCycleSummary(cycle) {
   const totalAvailableTryMinor = carryoverInTryMinor + collectedTryMinor;
   const distributedTryMinor = Number(cycle.distributed_try_minor || 0);
   const remainingTryMinor = totalAvailableTryMinor - distributedTryMinor;
-  const participationPct = totalMembers > 0 ? Math.round((paidCount / totalMembers) * 100) : 0;
+  const participationPct = totalMembers > 0
+    ? Number(((paidCount / totalMembers) * 100).toFixed(1))
+    : 0;
 
   return {
     totalMembers,
@@ -252,18 +291,80 @@ function computeCycleSummary(cycle) {
   };
 }
 
-router.get('/cycles', (req, res, next) => {
+// Live monthly fund summary shown prominently on /voting.html so members always see how much is collected this month!
+router.get('/monthly-overview', async (req, res, next) => {
   try {
-    const cycles = db.prepare('SELECT * FROM monthly_cycles ORDER BY month_key DESC, id DESC').all();
+    const rates = await getEffectiveRates();
+    const latestCycle = db.prepare('SELECT * FROM monthly_cycles ORDER BY month_key DESC, id DESC LIMIT 1').get();
+    const currentMonthKey = latestCycle ? latestCycle.month_key : new Date().toISOString().slice(0, 7);
+
+    // Approved + pending donor donations for this month (from donations table)
+    const donorMonth = db.prepare(`
+      SELECT COUNT(CASE WHEN status = 'approved' THEN 1 END) AS count,
+        COALESCE(SUM(CASE WHEN status = 'approved' THEN amount_usd_minor ELSE 0 END), 0) AS usdMinor,
+        COUNT(CASE WHEN status = 'pending' THEN 1 END) AS pendingCount,
+        COALESCE(SUM(CASE WHEN status = 'pending' THEN amount_usd_minor ELSE 0 END), 0) AS pendingUsdMinor
+      FROM donations
+      WHERE strftime('%Y-%m', created_at) = ?
+    `).get(currentMonthKey);
+
+    const donorUsdMinor = Number(donorMonth?.usdMinor || 0);
+    const pendingDonorUsdMinor = Number(donorMonth?.pendingUsdMinor || 0);
+    const donorTryMinor = Math.round(donorUsdMinor * (rates.try_per_usd || 38));
+
+    const cycleSummary = latestCycle ? computeCycleSummary(latestCycle) : {
+      totalMembers: db.prepare('SELECT COUNT(*) AS count FROM team_members WHERE is_active = 1').get().count,
+      paidCount: 0,
+      participationPct: 0,
+      carryoverInTryMinor: 0,
+      collectedTryMinor: 0,
+      collectedUsdMinor: 0,
+      distributedTryMinor: 0,
+      remainingTryMinor: 0
+    };
+
+    const totalMonthTryMinor = cycleSummary.collectedTryMinor + donorTryMinor;
+    const totalMonthUsdMinor = cycleSummary.collectedUsdMinor + donorUsdMinor;
+    const totalAvailableTryMinor = cycleSummary.carryoverInTryMinor + totalMonthTryMinor - cycleSummary.distributedTryMinor;
+
+    res.set('Cache-Control', 'no-store');
     res.json({
-      cycles: cycles.map(c => ({ ...c, summary: computeCycleSummary(c) }))
+      monthKey: currentMonthKey,
+      cycleTitle: latestCycle?.title || currentMonthKey,
+      cycleI18n: parseI18n(latestCycle?.i18n_json),
+      rates,
+      teamCollectedTryMinor: cycleSummary.collectedTryMinor,
+      donorCollectedTryMinor: donorTryMinor,
+      donorCollectedUsdMinor: donorUsdMinor,
+      donorCount: donorMonth?.count || 0,
+      pendingDonorUsdMinor,
+      pendingDonorCount: donorMonth?.pendingCount || 0,
+      carryoverInTryMinor: cycleSummary.carryoverInTryMinor,
+      distributedTryMinor: cycleSummary.distributedTryMinor,
+      totalMonthTryMinor,
+      totalMonthUsdMinor,
+      totalAvailableTryMinor: Math.max(0, totalAvailableTryMinor),
+      paidMembers: cycleSummary.paidCount,
+      totalMembers: cycleSummary.totalMembers,
+      participationPct: cycleSummary.participationPct
     });
   } catch (error) {
     next(error);
   }
 });
 
-router.post('/cycles', requireAdmin, (req, res, next) => {
+router.get('/cycles', (req, res, next) => {
+  try {
+    const cycles = db.prepare('SELECT * FROM monthly_cycles ORDER BY month_key DESC, id DESC').all();
+    res.json({
+      cycles: cycles.map(c => ({ ...c, i18n: parseI18n(c.i18n_json), summary: computeCycleSummary(c) }))
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/cycles', requireAdmin, async (req, res, next) => {
   try {
     const monthKey = typeof req.body.monthKey === 'string' ? req.body.monthKey.trim() : '';
     const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
@@ -285,10 +386,13 @@ router.post('/cycles', requireAdmin, (req, res, next) => {
       }
     }
 
+    const notes = (req.body.notes || '').trim() || null;
+    const i18nJson = await buildRecordI18n({ title, notes: notes || '' });
+
     const result = db.prepare(`
-      INSERT INTO monthly_cycles(month_key, title, report_currency, collection_date, carryover_in_try_minor, notes)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(monthKey, title, reportCurrency, collectionDate, carryoverInTryMinor, (req.body.notes || '').trim() || null);
+      INSERT INTO monthly_cycles(month_key, title, report_currency, collection_date, carryover_in_try_minor, notes, i18n_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(monthKey, title, reportCurrency, collectionDate, carryoverInTryMinor, notes, i18nJson);
 
     res.status(201).json({ id: result.lastInsertRowid, carryoverInTryMinor });
   } catch (error) {
@@ -375,17 +479,17 @@ router.get('/cycles/:id/report', async (req, res, next) => {
 
     // Also include families assisted in this cycle's voting round (if any)
     const distributions = db.prepare(`
-      SELECT ad.amount_minor, ad.currency, ad.distributed_at, f.family_number, f.full_name, f.region
+      SELECT ad.amount_minor, ad.currency, ad.distributed_at, f.family_number, f.full_name, f.region, f.i18n_json
       FROM aid_distributions ad
       JOIN families f ON f.id = ad.family_id
       JOIN voting_rounds vr ON vr.id = ad.round_id
       WHERE vr.cycle_id = ?
       ORDER BY f.family_number ASC
-    `).all(id);
+    `).all(id).map(d => ({ ...d, i18n: parseI18n(d.i18n_json) }));
 
     res.set('Cache-Control', 'no-store');
     res.json({
-      cycle,
+      cycle: { ...cycle, i18n: parseI18n(cycle.i18n_json) },
       summary,
       rates,
       canSeeAmounts,
@@ -551,7 +655,7 @@ router.get('/voting/rounds', (req, res, next) => {
       if (canSeeTally) {
         const rawTally = db.prepare(`
           SELECT f.id AS family_id, f.family_number, f.full_name, f.region, f.members_count,
-            f.last_assisted_at, COUNT(rv.voter_user_id) AS vote_count
+            f.i18n_json, f.last_assisted_at, COUNT(rv.voter_user_id) AS vote_count
           FROM families f
           LEFT JOIN round_votes rv ON rv.family_id = f.id AND rv.round_id = ?
           WHERE f.status = 'active' AND (? IS NULL OR f.campaign_id IS NULL OR f.campaign_id = ?)
@@ -561,6 +665,7 @@ router.get('/voting/rounds', (req, res, next) => {
 
         tally = rawTally.map(item => ({
           ...item,
+          i18n: parseI18n(item.i18n_json),
           vote_pct: voterCount > 0 ? Math.round((item.vote_count / voterCount) * 100) : 0,
           share_pct: totalVotesCast > 0 ? Math.round((item.vote_count / totalVotesCast) * 100) : 0
         }));
@@ -568,16 +673,17 @@ router.get('/voting/rounds', (req, res, next) => {
 
       const winners = r.status === 'distributed'
         ? db.prepare(`
-            SELECT ad.family_id, f.family_number, f.full_name, ad.amount_minor, ad.currency
+            SELECT ad.family_id, f.family_number, f.full_name, f.i18n_json, ad.amount_minor, ad.currency
             FROM aid_distributions ad
             JOIN families f ON f.id = ad.family_id
             WHERE ad.round_id = ?
             ORDER BY f.family_number ASC
-          `).all(r.id)
+          `).all(r.id).map(w => ({ ...w, i18n: parseI18n(w.i18n_json) }))
         : [];
 
       return {
         ...r,
+        i18n: parseI18n(r.i18n_json),
         total_budget_minor: effectiveBudgetMinor,
         max_selections: effectiveMaxSelections,
         myVotes,
@@ -595,7 +701,7 @@ router.get('/voting/rounds', (req, res, next) => {
   }
 });
 
-router.post('/voting/rounds', requireAdmin, (req, res, next) => {
+router.post('/voting/rounds', requireAdmin, async (req, res, next) => {
   try {
     const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
     const perFamily = Number(req.body.perFamily);
@@ -624,10 +730,11 @@ router.post('/voting/rounds', requireAdmin, (req, res, next) => {
 
     const computedMax = Math.max(1, Math.floor(totalBudget / perFamily));
     const maxSelections = req.body.maxSelections ? Math.max(1, Number(req.body.maxSelections)) : computedMax;
+    const i18nJson = await buildRecordI18n({ title });
 
     const result = db.prepare(`
-      INSERT INTO voting_rounds(cycle_id, campaign_id, title, total_budget_minor, per_family_minor, currency, max_selections, auto_from_cycle, closes_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO voting_rounds(cycle_id, campaign_id, title, total_budget_minor, per_family_minor, currency, max_selections, auto_from_cycle, closes_at, i18n_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       cycleId,
       campaignId,
@@ -637,7 +744,8 @@ router.post('/voting/rounds', requireAdmin, (req, res, next) => {
       currency,
       maxSelections,
       autoFromCycle,
-      (req.body.closesAt || '').trim() || null
+      (req.body.closesAt || '').trim() || null,
+      i18nJson
     );
 
     res.status(201).json({ id: result.lastInsertRowid, maxSelections });
@@ -662,6 +770,13 @@ router.post('/voting/rounds/:id/vote', (req, res, next) => {
     }
     if (familyIds.length > effectiveMaxSelections) {
       return res.status(400).json({ error: `الحد الأقصى للاختيار في هذه الجولة هو ${effectiveMaxSelections} أسر.` });
+    }
+
+    // Validate every familyId exists and is active to prevent FK 500 errors
+    const placeholders = familyIds.map(() => '?').join(',');
+    const validCount = db.prepare(`SELECT COUNT(*) AS count FROM families WHERE status = 'active' AND id IN (${placeholders})`).get(...familyIds).count;
+    if (validCount !== familyIds.length) {
+      return res.status(400).json({ error: 'بعض الأسر المختارة غير صالحة أو غير نشطة.' });
     }
 
     const saveVotes = db.transaction(() => {
@@ -690,6 +805,37 @@ router.patch('/voting/rounds/:id/close', requireAdmin, (req, res, next) => {
   }
 });
 
+// Delete / cancel a voting round (admin only)
+router.delete('/voting/rounds/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const round = db.prepare('SELECT * FROM voting_rounds WHERE id = ?').get(id);
+    if (!round) return res.status(404).json({ error: 'جولة التصويت غير موجودة.' });
+
+    let revertTryMinor = 0;
+    if (round.status === 'distributed' && round.cycle_id) {
+      const distRows = db.prepare('SELECT amount_minor, currency FROM aid_distributions WHERE round_id = ?').all(id);
+      for (const d of distRows) {
+        revertTryMinor += await convertMinorToTry(d.amount_minor, d.currency);
+      }
+    }
+
+    const delTx = db.transaction(() => {
+      db.prepare('DELETE FROM aid_distributions WHERE round_id = ?').run(id);
+      db.prepare('DELETE FROM round_votes WHERE round_id = ?').run(id);
+      db.prepare('DELETE FROM voting_rounds WHERE id = ?').run(id);
+      if (revertTryMinor > 0 && round.cycle_id) {
+        db.prepare('UPDATE monthly_cycles SET distributed_try_minor = MAX(0, distributed_try_minor - ?) WHERE id = ?')
+          .run(revertTryMinor, round.cycle_id);
+      }
+    });
+    delTx();
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/voting/rounds/:id/distribute', requireAdmin, async (req, res, next) => {
   try {
     const roundId = Number(req.params.id);
@@ -697,18 +843,19 @@ router.post('/voting/rounds/:id/distribute', requireAdmin, async (req, res, next
     if (!round) return res.status(404).json({ error: 'جولة التصويت غير موجودة.' });
     if (round.status === 'distributed') return res.status(400).json({ error: 'تم اعتماد التوزيع لهذه الجولة مسبقًا.' });
 
+    const { effectiveMaxSelections } = resolveEffectiveRoundBudget(round);
     let winnerIds = Array.isArray(req.body.familyIds) ? req.body.familyIds.map(Number).filter(Boolean) : [];
     if (!winnerIds.length) {
-      // Auto-select top N by vote count (tie-breaker: oldest last_assisted_at, then lowest family_number)
+      // Auto-select top N by vote count using live effectiveMaxSelections
       winnerIds = db.prepare(`
         SELECT f.id
         FROM families f
         LEFT JOIN round_votes rv ON rv.family_id = f.id AND rv.round_id = ?
-        WHERE f.status = 'active'
+        WHERE f.status = 'active' AND (? IS NULL OR f.campaign_id IS NULL OR f.campaign_id = ?)
         GROUP BY f.id
         ORDER BY COUNT(rv.voter_user_id) DESC, COALESCE(f.last_assisted_at, '1970-01-01') ASC, f.family_number ASC
         LIMIT ?
-      `).all(roundId, round.max_selections).map(r => r.id);
+      `).all(roundId, round.campaign_id, round.campaign_id, effectiveMaxSelections).map(r => r.id);
     }
 
     const totalDistributedMinor = winnerIds.length * round.per_family_minor;

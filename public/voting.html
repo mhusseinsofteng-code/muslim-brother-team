@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0c2620">
-  <title>تصويت أعضاء الفريق — فريق المسلم أخو المسلم</title>
+  <title data-page-title="votingPageTitle">بوابة التصويت الشهري للأسر — فريق المسلم أخو المسلم</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="/css/style.css">
@@ -19,21 +19,47 @@
   <main id="main-content" class="container dashboard">
     <section class="dashboard-identity">
       <div class="dashboard-logo-frame">
-        <img src="/images/team-logo.webp" class="dashboard-team-logo" alt="شعار فريق المسلم أخو المسلم" width="80" height="80">
+        <img src="/images/team-logo.webp" class="dashboard-team-logo" data-i18n-alt="brandLogoAlt" alt="شعار فريق المسلم أخو المسلم" width="80" height="80">
       </div>
       <div class="dashboard-identity-copy">
-        <h1>بوابة التصويت الشهري للأسر</h1>
-        <p class="muted">مساحة خاصة بأعضاء الفريق والمشرفين لاختيار الأسر الأكثر احتياجًا بكل سرية وعدالة.</p>
+        <h1 data-i18n="votingPageTitle">بوابة التصويت الشهري للأسر</h1>
+        <p class="muted" data-i18n="votingSubtitle">مساحة خاصة بأعضاء الفريق والمشرفين لاختيار الأسر الأكثر احتياجًا بكل سرية وعدالة.</p>
       </div>
       <div class="profile-hero-actions">
-        <a class="btn dark small" href="/monthly-report.html">التقرير الشهري (PDF)</a>
+        <a class="btn dark small" href="/monthly-report.html" data-i18n="monthlyReportPdf">التقرير الشهري (PDF)</a>
       </div>
     </section>
 
     <div id="votingMessage" hidden></div>
 
+    <section class="stats" id="votingFundSummary" data-i18n-aria="voteMonthTotalLabel" aria-label="ملخص المبلغ المجموع لهذا الشهر">
+      <div class="stat finance-stat">
+        <span data-i18n="voteMonthTotalLabel">المبلغ المجموع هذا الشهر</span>
+        <strong id="voteMonthTotalTry" dir="ltr">0 ₺</strong>
+        <small class="muted" id="voteMonthTotalUsd" dir="ltr">≈ $0.00</small>
+      </div>
+      <div class="stat">
+        <span data-i18n="voteDonorMonthLabel">تبرعات المتبرعين المقبولة (هذا الشهر)</span>
+        <strong id="voteDonorMonthUsd" dir="ltr">$0.00</strong>
+        <small class="muted" id="voteDonorMonthCount">0</small>
+      </div>
+      <div class="stat">
+        <span data-i18n="voteTeamMonthLabel">مساهمات أعضاء الفريق</span>
+        <strong id="voteTeamMonthTry" dir="ltr">0 ₺</strong>
+        <small class="muted" id="voteTeamParticipation">0 / 0 (0%)</small>
+        <div class="campaign-progress" style="height:7px;margin-top:8px">
+          <span id="voteTeamProgressBar" style="width:0%"></span>
+        </div>
+      </div>
+      <div class="stat">
+        <span data-i18n="voteAvailableLabel">الرصيد المتاح للتوزيع الآن</span>
+        <strong id="voteAvailableTry" dir="ltr">0 ₺</strong>
+        <small class="muted" id="voteMonthLabel">—</small>
+      </div>
+    </section>
+
     <div id="votingRoundsHost">
-      <p class="muted">جارٍ تحميل جولات التصويت...</p>
+      <p class="muted" data-i18n="voteLoadingRounds">جارٍ تحميل جولات التصويت...</p>
     </div>
   </main>
 

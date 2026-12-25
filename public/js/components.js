@@ -166,12 +166,7 @@
       }).join('');
 
       let authActionHtml = '';
-      if (mode === 'dashboard') {
-        authActionHtml = `
-          <a class="btn small secondary" href="/profile.html" data-i18n="myProfile">ملفي الشخصي</a>
-          <button type="button" id="logout" class="nav-logout" data-i18n="logout">تسجيل الخروج</button>
-        `;
-      } else if (mode === 'public') {
+      if (mode === 'public') {
         authActionHtml = `<a class="btn small secondary" id="navAuthPrimary" href="/login.html" data-i18n="login">تسجيل الدخول</a>`;
       }
 
@@ -243,6 +238,8 @@
 
         const labelProfile = typeof t === 'function' ? t('myProfile') : 'ملفي';
         const labelPortal = typeof t === 'function' ? t('myPortal') : 'لوحتي';
+        const labelVoting = typeof t === 'function' ? t('votingPortal') : 'بوابة التصويت';
+        const labelReport = typeof t === 'function' ? t('monthlyReportPdf') : 'التقرير الشهري (PDF)';
         const labelLogout = typeof t === 'function' ? t('logout') : 'تسجيل الخروج';
         const firstName = String(user.full_name || '').trim().split(/\s+/)[0] || labelProfile;
 
@@ -254,8 +251,8 @@
             </button>
             <div class="user-menu-dropdown" id="userMenuDropdown" role="menu" hidden>
               <a role="menuitem" href="${portalHref}" data-i18n="myPortal">${labelPortal}</a>
-              ${isStaff ? `<a role="menuitem" href="/voting.html">بوابة التصويت</a>` : ''}
-              ${isStaff ? `<a role="menuitem" href="/monthly-report.html">التقرير الشهري (PDF)</a>` : ''}
+              ${isStaff ? `<a role="menuitem" href="/voting.html" data-i18n="votingPortal">${labelVoting}</a>` : ''}
+              ${isStaff ? `<a role="menuitem" href="/monthly-report.html" data-i18n="monthlyReportPdf">${labelReport}</a>` : ''}
               <a role="menuitem" href="/profile.html" data-i18n="myProfile">${labelProfile}</a>
               <hr class="user-menu-divider">
               <button type="button" role="menuitem" class="user-menu-logout" id="${mode === 'dashboard' ? 'logout' : 'navPublicLogout'}" data-i18n="logout">${labelLogout}</button>

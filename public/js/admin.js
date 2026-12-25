@@ -125,8 +125,8 @@ function renderAdminDonationsTable() {
     } else if (d.status === 'approved' && d.amount_usd_minor == null) {
       actionBtns.push(`<button class="btn small ghost" type="button" data-id="${d.id}" data-legacy-rate="1" data-currency="${d.currency}">${escapeHtml(t('setHistoricalRate'))}</button>`);
     }
-    actionBtns.push(`<button class="btn small ghost" type="button" data-edit-donation="${d.id}" data-amount="${(d.amount_minor / 100).toFixed(2)}" data-currency="${d.currency}">تعديل</button>`);
-    actionBtns.push(`<button class="btn small danger" type="button" data-delete-donation="${d.id}">حذف</button>`);
+    actionBtns.push(`<button class="btn small ghost" type="button" data-edit-donation="${d.id}" data-amount="${(d.amount_minor / 100).toFixed(2)}" data-currency="${d.currency}">${escapeHtml(t('reportEditBtn'))}</button>`);
+    actionBtns.push(`<button class="btn small danger" type="button" data-delete-donation="${d.id}">${escapeHtml(t('reportDeleteBtn'))}</button>`);
     const actions = actionBtns.join(' ');
 
     tr.innerHTML = `
@@ -251,16 +251,16 @@ async function loadUsers() {
         if (roster.length) {
           const memberSelect = document.createElement('select');
           memberSelect.className = 'user-role-select';
-          memberSelect.setAttribute('aria-label', 'ربط باسم عضو الفريق');
+          memberSelect.setAttribute('aria-label', t('linkMemberPlaceholder'));
           const emptyOpt = document.createElement('option');
           emptyOpt.value = '';
-          emptyOpt.textContent = 'ربط باسم عضو...';
+          emptyOpt.textContent = t('linkMemberPlaceholder');
           memberSelect.appendChild(emptyOpt);
 
           roster.forEach(m => {
             const opt = document.createElement('option');
             opt.value = m.id;
-            opt.textContent = `${m.full_name} (${m.branch === 'syria' ? 'سوريا' : 'تركيا'})`;
+            opt.textContent = `${m.full_name} (${m.branch === 'syria' ? t('branchSyria') : t('branchTurkey')})`;
             opt.selected = Number(user.linked_member_id) === Number(m.id);
             memberSelect.appendChild(opt);
           });
@@ -271,7 +271,7 @@ async function loadUsers() {
                 method: 'PATCH',
                 body: JSON.stringify({ memberId: memberSelect.value || null })
               });
-              showMessage('message', 'تم ربط الحساب باسم العضو الرسمي بنجاح.', 'success');
+              showMessage('message', t('linkMemberSuccess'), 'success');
               loadUsers();
             } catch (error) {
               showMessage('message', error.message, 'error');
@@ -372,7 +372,7 @@ async function loadCampaignsAdmin() {
       row.className = 'campaign-admin-row';
 
       const title = document.createElement('strong');
-      title.textContent = `${c.title} — ${money(c.raised_usd_minor || 0, 'USD')} / ${money(c.target_usd_minor, 'USD')}`;
+      title.textContent = `${localizeField(c, 'title', c.title)} — ${money(c.raised_usd_minor || 0, 'USD')} / ${money(c.target_usd_minor, 'USD')}`;
 
       const state = document.createElement('span');
       state.className = `status ${c.status === 'active' || c.status === 'completed' ? 'approved' : ''}`;
@@ -511,6 +511,8 @@ document.addEventListener('mbt:languageChanged', () => {
     loadUsers();
     loadCampaignsAdmin();
     loadContactMessages();
+    loadFamiliesAdmin();
+    loadRoundSelectors();
   }
 });
 
@@ -540,14 +542,48 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // 1-click UTF-8 BOM Excel-compatible CSV export for donations
+  document.getElementById('exportDonationsCsvBtn')?.addEventListener('click', () => {
+    if (!cachedAdminDonations.length) {
+      showMessage('message', t('noDonations'), 'error');
+      return;
+    }
+    const headers = ['ID', 'Donor', 'Email', 'Campaign', 'Amount', 'Currency', 'USD', 'Method', 'Reference', 'Status', 'Date'];
+    const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [headers.join(',')];
+    cachedAdminDonations.forEach(d => {
+      lines.push([
+        d.id,
+        d.full_name,
+        d.email,
+        d.campaign_title || '',
+        (Number(d.amount_minor || 0) / 100).toFixed(2),
+        d.currency,
+        d.amount_usd_minor != null ? (Number(d.amount_usd_minor) / 100).toFixed(2) : '',
+        d.payment_method,
+        d.payment_reference || '',
+        d.status,
+        d.created_at
+      ].map(csvCell).join(','));
+    });
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `donations-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showMessage('message', t('exportCsvSuccess'), 'success');
+  });
+
   const donationsBody = document.getElementById('donationsBody');
   if (donationsBody) {
     donationsBody.addEventListener('click', async (e) => {
       const editDon = e.target.closest('button[data-edit-donation]');
       if (editDon) {
         const raw = await mbtModal.prompt({
-          title: 'تعديل مبلغ التبرع',
-          message: `أدخل المبلغ الجديد (والعملة اختياريًا مثل: 500 TRY أو 100 USD):`,
+          title: t('editDonationTitle'),
+          message: t('editDonationMsg'),
           value: `${editDon.dataset.amount} ${editDon.dataset.currency}`,
           inputMode: 'text'
         });
@@ -558,7 +594,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ? parts[1].toUpperCase()
           : editDon.dataset.currency;
         if (!Number.isFinite(amount) || amount <= 0) {
-          showMessage('message', 'أدخل مبلغًا صحيحًا أكبر من الصفر.', 'error');
+          showMessage('message', t('reportInvalidAmount'), 'error');
           return;
         }
         try {
@@ -566,7 +602,7 @@ document.addEventListener('DOMContentLoaded', () => {
             method: 'PATCH',
             body: JSON.stringify({ amount, currency })
           });
-          showMessage('message', 'تم تعديل التبرع وإعادة احتساب المجموع تلقائيًا.', 'success');
+          showMessage('message', t('editDonationSuccess'), 'success');
           loadAdmin();
           loadCampaignsAdmin();
         } catch (err) {
@@ -578,14 +614,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const delDon = e.target.closest('button[data-delete-donation]');
       if (delDon) {
         const ok = await mbtModal.confirm({
-          title: 'حذف التبرع نهائيًا',
-          message: 'سيتم حذف هذا التبرع نهائيًا وإزالة مبلغه من الإجمالي العام وإجمالي الحملة.',
+          title: t('deleteDonationTitle'),
+          message: t('deleteDonationMsg'),
           danger: true
         });
         if (!ok) return;
         try {
           await api(`/api/admin/donations/${delDon.dataset.deleteDonation}`, { method: 'DELETE' });
-          showMessage('message', 'تم حذف التبرع وتحديث الإجماليات.', 'success');
+          showMessage('message', t('deleteDonationSuccess'), 'success');
           loadAdmin();
           loadCampaignsAdmin();
         } catch (err) {
@@ -750,14 +786,14 @@ async function loadRoundSelectors() {
     ]);
     const cycleSel = document.getElementById('roundCycleId');
     if (cycleSel) {
-      cycleSel.innerHTML = '<option value="">بدون ربط</option>' +
-        (cyclesRes.cycles || []).map(c => `<option value="${c.id}">${escapeHtml(c.title)} (${escapeHtml(c.month_key)})</option>`).join('');
+      cycleSel.innerHTML = `<option value="">${escapeHtml(t('roundNoLink'))}</option>` +
+        (cyclesRes.cycles || []).map(c => `<option value="${c.id}">${escapeHtml(localizeField(c, 'title', c.title))} (${escapeHtml(c.month_key)})</option>`).join('');
     }
     const campSel = document.getElementById('roundCampaignId');
     if (campSel) {
       const famCamps = (campRes.campaigns || []).filter(c => c.is_family_campaign || c.status === 'active');
-      campSel.innerHTML = '<option value="">جميع الأسر النشطة</option>' +
-        famCamps.map(c => `<option value="${c.id}">${escapeHtml(c.title)}</option>`).join('');
+      campSel.innerHTML = `<option value="">${escapeHtml(t('roundAllActiveFamilies'))}</option>` +
+        famCamps.map(c => `<option value="${c.id}">${escapeHtml(localizeField(c, 'title', c.title))}</option>`).join('');
     }
   } catch {}
 }
@@ -772,7 +808,7 @@ function editFamily(f) {
   document.getElementById('famFinancial').value = f.financial_status || '';
   document.getElementById('famFamily').value = f.family_status || '';
   document.getElementById('famHealth').value = f.health_status || '';
-  document.getElementById('familySubmit').textContent = `حفظ تعديلات الأسرة #${String(f.family_number).padStart(2, '0')}`;
+  document.getElementById('familySubmit').textContent = tFmt('famSaveEditFmt', { num: String(f.family_number).padStart(2, '0') });
   document.getElementById('familyCancel').hidden = false;
   document.getElementById('familyForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
@@ -782,7 +818,7 @@ function resetFamilyForm() {
   const editId = document.getElementById('familyEditId');
   if (editId) editId.value = '';
   const submitBtn = document.getElementById('familySubmit');
-  if (submitBtn) submitBtn.textContent = 'إضافة الأسرة (ترقيم تلقائي)';
+  if (submitBtn) submitBtn.textContent = t('famAddBtn');
   const cancelBtn = document.getElementById('familyCancel');
   if (cancelBtn) cancelBtn.hidden = true;
 }
@@ -794,24 +830,30 @@ async function loadFamiliesAdmin() {
     const { families } = await api('/api/team/families');
     cachedAdminFamilies = families || [];
     if (!cachedAdminFamilies.length) {
-      body.innerHTML = '<tr><td colspan="8" class="muted">لا توجد أسر مسجلة بعد.</td></tr>';
+      body.innerHTML = `<tr><td colspan="8" class="muted">${escapeHtml(t('famNoRecords'))}</td></tr>`;
       return;
     }
+    const lang = localStorage.getItem('mbt-language') || 'ar';
     body.innerHTML = cachedAdminFamilies.map(f => {
       const num = String(f.family_number).padStart(2, '0');
-      const finFam = [f.financial_status, f.family_status].filter(Boolean).join(' • ') || '—';
-      const last = f.last_assisted_at ? new Date(f.last_assisted_at + 'Z').toLocaleDateString('ar') : '—';
+      const famName = localizeField(f, 'full_name', f.full_name);
+      const famRegion = localizeField(f, 'region', f.region || '');
+      const famFin = localizeField(f, 'financial_status', f.financial_status || '');
+      const famFam = localizeField(f, 'family_status', f.family_status || '');
+      const famHealth = localizeField(f, 'health_status', f.health_status || '');
+      const finFam = [famFin, famFam].filter(Boolean).join(' • ') || '—';
+      const last = f.last_assisted_at ? new Date(f.last_assisted_at + 'Z').toLocaleDateString(lang) : '—';
       return `<tr>
         <td><strong>${num}</strong></td>
-        <td><strong>${escapeHtml(f.full_name)}</strong></td>
-        <td>${escapeHtml(f.region || '—')}</td>
+        <td><strong>${escapeHtml(famName)}</strong></td>
+        <td>${escapeHtml(famRegion || '—')}</td>
         <td>${f.members_count ?? '—'}</td>
         <td>${escapeHtml(finFam)}</td>
-        <td>${escapeHtml(f.health_status || '—')}</td>
+        <td>${escapeHtml(famHealth || '—')}</td>
         <td>${escapeHtml(last)}</td>
         <td style="white-space:nowrap">
-          <button type="button" class="btn small dark" data-edit-family="${f.id}">تعديل</button>
-          <button type="button" class="btn small danger" data-delete-family="${f.id}">حذف</button>
+          <button type="button" class="btn small dark" data-edit-family="${f.id}">${escapeHtml(t('reportEditBtn'))}</button>
+          <button type="button" class="btn small danger" data-delete-family="${f.id}">${escapeHtml(t('reportDeleteBtn'))}</button>
         </td>
       </tr>`;
     }).join('');
@@ -852,7 +894,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('rateSypPerTry').value = res.rates.syp_per_try;
       document.getElementById('rateTryPerUsd').value = res.rates.try_per_usd;
       document.getElementById('rateUsdPerEur').value = res.rates.usd_per_eur;
-      showMessage('message', `تم تحديث أسعار الصرف المباشرة: 1 USD = ${res.rates.try_per_usd} TRY`, 'success');
+      showMessage('message', tFmt('fxSyncedMsgFmt', { rate: res.rates.try_per_usd }), 'success');
     } catch (err) {
       showMessage('message', err.message, 'error');
     }
@@ -869,7 +911,7 @@ document.addEventListener('DOMContentLoaded', () => {
           usdPerEur: document.getElementById('rateUsdPerEur').value
         })
       });
-      showMessage('message', 'تم تحديث أسعار الصرف المعتمدة بنجاح.', 'success');
+      showMessage('message', t('fxSavedMsg'), 'success');
     } catch (err) {
       showMessage('message', err.message, 'error');
     }
@@ -888,7 +930,7 @@ document.addEventListener('DOMContentLoaded', () => {
         })
       });
       e.target.reset();
-      showMessage('message', 'تم إنشاء الدورة الشهرية مع ترحيل الرصيد تلقائيًا.', 'success');
+      showMessage('message', t('cycleCreatedMsg'), 'success');
       loadRoundSelectors();
     } catch (err) {
       showMessage('message', err.message, 'error');
@@ -902,7 +944,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!preview) return;
     if (budget > 0 && perFam > 0) {
       const seats = Math.max(1, Math.floor(budget / perFam));
-      preview.textContent = `سيصوّت الأعضاء لاختيار ${seats} أسر في هذه الجولة.`;
+      preview.textContent = tFmt('roundSeatsPreviewFmt', { seats });
     } else {
       preview.textContent = '';
     }
@@ -927,7 +969,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       e.target.reset();
       updateRoundPreview();
-      showMessage('message', `تم فتح جولة التصويت لـ ${res.maxSelections} أسر بنجاح!`, 'success');
+      showMessage('message', tFmt('roundOpenedMsgFmt', { max: res.maxSelections }), 'success');
     } catch (err) {
       showMessage('message', err.message, 'error');
     }
@@ -944,7 +986,7 @@ document.addEventListener('DOMContentLoaded', () => {
         })
       });
       e.target.reset();
-      showMessage('message', 'تمت إضافة العضو إلى قائمة الفريق بنجاح.', 'success');
+      showMessage('message', t('memberAddedMsg'), 'success');
     } catch (err) {
       showMessage('message', err.message, 'error');
     }
@@ -965,10 +1007,10 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       if (editId) {
         await api(`/api/team/families/${editId}`, { method: 'PATCH', body: JSON.stringify(payload) });
-        showMessage('message', 'تم تحديث بيانات الأسرة بنجاح.', 'success');
+        showMessage('message', t('famUpdatedMsg'), 'success');
       } else {
         const res = await api('/api/team/families', { method: 'POST', body: JSON.stringify(payload) });
-        showMessage('message', `تمت إضافة الأسرة بالرقم التلقائي #${String(res.family_number).padStart(2, '0')}.`, 'success');
+        showMessage('message', tFmt('famAddedMsgFmt', { num: String(res.family_number).padStart(2, '0') }), 'success');
       }
       resetFamilyForm();
       loadFamiliesAdmin();
@@ -987,14 +1029,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const delBtn = e.target.closest('[data-delete-family]');
     if (!delBtn) return;
     const ok = await mbtModal.confirm({
-      title: 'حذف الأسرة',
-      message: 'هل تريد حذف هذه الأسرة من السجل؟',
+      title: t('famDeleteTitle'),
+      message: t('famDeleteMsg'),
       danger: true
     });
     if (!ok) return;
     try {
       await api(`/api/team/families/${delBtn.dataset.deleteFamily}`, { method: 'DELETE' });
-      showMessage('message', 'تم حذف الأسرة من السجل.', 'success');
+      showMessage('message', t('famDeletedMsg'), 'success');
       loadFamiliesAdmin();
     } catch (err) {
       showMessage('message', err.message, 'error');

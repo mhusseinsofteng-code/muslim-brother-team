@@ -29,11 +29,11 @@
 
     <div id="message" hidden></div>
 
-    <div class="admin-tabs" id="adminTabs" role="tablist" aria-label="أقسام لوحة الإدارة">
-      <button type="button" role="tab" class="admin-tab active" data-tab="overview" aria-selected="true">النظرة العامة والتبرعات</button>
-      <button type="button" role="tab" class="admin-tab" data-tab="team" aria-selected="false">الفريق والتقرير والتصويت</button>
-      <button type="button" role="tab" class="admin-tab" data-tab="families" aria-selected="false">الأسر المستفيدة</button>
-      <button type="button" role="tab" class="admin-tab" data-tab="manage" aria-selected="false">الحملات والمستخدمون والرسائل</button>
+    <div class="admin-tabs" id="adminTabs" role="tablist" data-i18n-aria="adminTabsAria" aria-label="أقسام لوحة الإدارة">
+      <button type="button" role="tab" class="admin-tab active" data-tab="overview" aria-selected="true" data-i18n="adminTabOverview">النظرة العامة والتبرعات</button>
+      <button type="button" role="tab" class="admin-tab" data-tab="team" aria-selected="false" data-i18n="adminTabTeam">الفريق والتقرير والتصويت</button>
+      <button type="button" role="tab" class="admin-tab" data-tab="families" aria-selected="false" data-i18n="adminTabFamilies">الأسر المستفيدة</button>
+      <button type="button" role="tab" class="admin-tab" data-tab="manage" aria-selected="false" data-i18n="adminTabManage">الحملات والمستخدمون والرسائل</button>
     </div>
 
     <div class="stats" id="sec-overview" data-tab-panel="overview">
@@ -157,13 +157,13 @@
         <div class="wide">
           <label class="inline-check">
             <input type="checkbox" id="campaignIsFamily">
-            <span>حملة مخصصة للأسر المستفيدة (تُربط بجولات التصويت الشهري)</span>
+            <span data-i18n="campaignIsFamilyLabel">حملة مخصصة للأسر المستفيدة (تُربط بجولات التصويت الشهري)</span>
           </label>
         </div>
 
         <div class="wide form-actions">
           <button class="btn dark" type="submit" data-i18n="campaignCreate" id="campaignSubmit">إضافة حملة</button>
-          <button class="btn ghost" type="button" id="campaignCancel" hidden>إلغاء</button>
+          <button class="btn ghost" type="button" id="campaignCancel" data-i18n="campaignCancel" hidden>إلغاء</button>
         </div>
       </form>
 
@@ -171,24 +171,24 @@
     </section>
 
     <section class="panel admin-campaigns" id="sec-rates" data-tab-panel="team" hidden>
-      <h2>أسعار الصرف المعتمدة (سوري ⇄ تركي ⇄ دولار)</h2>
-      <p class="muted">يعتمد النظام هذه الأسعار لتحويل الليرة السورية إلى التركية، والتركية إلى الدولار تلقائيًا في التقرير الشهري والتبرعات.</p>
+      <h2 data-i18n="fxRatesTitle">أسعار الصرف المعتمدة (سوري ⇄ تركي ⇄ دولار)</h2>
+      <p class="muted" data-i18n="fxRatesHint">يعتمد النظام هذه الأسعار لتحويل الليرة السورية إلى التركية، والتركية إلى الدولار تلقائيًا في التقرير الشهري والتبرعات.</p>
       <form id="fxRatesForm" class="campaign-admin-form">
         <div>
-          <label for="rateSypPerTry">1 ليرة تركية (TRY) = كم ليرة سورية (SYP)؟</label>
+          <label for="rateSypPerTry" data-i18n="fxSypPerTryLabel">1 ليرة تركية (TRY) = كم ليرة سورية (SYP)؟</label>
           <input id="rateSypPerTry" type="number" step="0.01" min="1" required>
         </div>
         <div>
-          <label for="rateTryPerUsd">1 دولار (USD) = كم ليرة تركية (TRY)؟</label>
+          <label for="rateTryPerUsd" data-i18n="fxTryPerUsdLabel">1 دولار (USD) = كم ليرة تركية (TRY)؟</label>
           <input id="rateTryPerUsd" type="number" step="0.01" min="1" required>
         </div>
         <div>
-          <label for="rateUsdPerEur">1 يورو (EUR) = كم دولار (USD)؟</label>
+          <label for="rateUsdPerEur" data-i18n="fxUsdPerEurLabel">1 يورو (EUR) = كم دولار (USD)؟</label>
           <input id="rateUsdPerEur" type="number" step="0.001" min="0.1" required>
         </div>
         <div class="wide form-actions">
-          <button class="btn dark" type="submit">حفظ أسعار الصرف اليدوية</button>
-          <button class="btn ghost" type="button" id="syncLiveRatesBtn">تحديث من السعر العالمي المباشر</button>
+          <button class="btn dark" type="submit" data-i18n="fxSaveManualBtn">حفظ أسعار الصرف اليدوية</button>
+          <button class="btn ghost" type="button" id="syncLiveRatesBtn" data-i18n="fxSyncLiveBtn">تحديث من السعر العالمي المباشر</button>
         </div>
       </form>
     </section>
@@ -196,139 +196,139 @@
     <section class="panel admin-campaigns" id="sec-team-ops" data-tab-panel="team" hidden>
       <div class="section-header" style="margin-bottom:14px">
         <div>
-          <h2 style="margin:0">إدارة التقرير الشهري والتصويت والأعضاء</h2>
-          <p class="muted" style="margin:4px 0 0">أنشئ دورة جمع شهرية (تُرحّل المتبقي من الشهر السابق تلقائيًا) أو افتح جولة تصويت للأعضاء على الأسر.</p>
+          <h2 style="margin:0" data-i18n="teamOpsTitle">إدارة التقرير الشهري والتصويت والأعضاء</h2>
+          <p class="muted" style="margin:4px 0 0" data-i18n="teamOpsHint">أنشئ دورة جمع شهرية (تُرحّل المتبقي من الشهر السابق تلقائيًا) أو افتح جولة تصويت للأعضاء على الأسر.</p>
         </div>
         <div class="impact-hero-actions">
-          <a class="btn dark small" href="/monthly-report.html">فتح التقرير الشهري (PDF)</a>
-          <a class="btn small" href="/voting.html">فتح بوابة التصويت</a>
+          <a class="btn dark small" href="/monthly-report.html" data-i18n="openReportPdfBtn">فتح التقرير الشهري (PDF)</a>
+          <a class="btn small" href="/voting.html" data-i18n="openVotingBtn">فتح بوابة التصويت</a>
         </div>
       </div>
 
       <div class="contact-layout" style="margin-bottom:20px">
         <form id="cycleForm" class="panel" style="background:var(--color-bg)">
-          <h3 style="margin-bottom:10px">إنشاء دورة شهرية جديدة</h3>
-          <label for="cycleMonthKey">الشهر (مثال: 2027-01)</label>
+          <h3 style="margin-bottom:10px" data-i18n="cycleCreateTitle">إنشاء دورة شهرية جديدة</h3>
+          <label for="cycleMonthKey" data-i18n="cycleMonthKeyLabel">الشهر (مثال: 2027-01)</label>
           <input id="cycleMonthKey" type="text" placeholder="2027-01" required>
-          <label for="cycleTitle">عنوان التقرير</label>
-          <input id="cycleTitle" type="text" placeholder="تقرير شهر يناير 2027" required>
-          <label for="cycleCollectionDate">تاريخ جمع المبلغ</label>
+          <label for="cycleTitle" data-i18n="cycleTitleLabel">عنوان التقرير</label>
+          <input id="cycleTitle" type="text" data-i18n-placeholder="cycleTitlePlaceholder" placeholder="تقرير شهر يناير 2027" required>
+          <label for="cycleCollectionDate" data-i18n="cycleDateLabel">تاريخ جمع المبلغ</label>
           <input id="cycleCollectionDate" type="text" placeholder="01/01/2027">
-          <label for="cycleCurrency">عملة العرض الافتراضية</label>
+          <label for="cycleCurrency" data-i18n="cycleCurrencyLabel">عملة العرض الافتراضية</label>
           <select id="cycleCurrency">
-            <option value="TRY">TRY — ليرة تركية</option>
-            <option value="USD">USD — دولار</option>
-            <option value="SYP">SYP — ليرة سورية</option>
+            <option value="TRY" data-i18n="currencyTryOpt">TRY — ليرة تركية</option>
+            <option value="USD" data-i18n="currencyUsdOpt">USD — دولار</option>
+            <option value="SYP" data-i18n="currencySypOpt">SYP — ليرة سورية</option>
           </select>
           <div class="form-actions">
-            <button type="submit" class="btn dark small">إنشاء الدورة الشهرية</button>
+            <button type="submit" class="btn dark small" data-i18n="cycleCreateBtn">إنشاء الدورة الشهرية</button>
           </div>
         </form>
 
         <form id="votingRoundForm" class="panel" style="background:var(--color-bg)">
-          <h3 style="margin-bottom:10px">فتح جولة تصويت شهرية للأعضاء</h3>
-          <label for="roundTitle">عنوان جولة التصويت</label>
-          <input id="roundTitle" type="text" placeholder="تصويت توزيع شهر ديسمبر 2026" required>
+          <h3 style="margin-bottom:10px" data-i18n="roundCreateTitle">فتح جولة تصويت شهرية للأعضاء</h3>
+          <label for="roundTitle" data-i18n="roundTitleLabel">عنوان جولة التصويت</label>
+          <input id="roundTitle" type="text" data-i18n-placeholder="roundTitlePlaceholder" placeholder="تصويت توزيع شهر ديسمبر 2026" required>
           <div class="form-grid">
             <div>
-              <label for="roundBudget">المبلغ المتاح (اختياري مع التلقائي)</label>
-              <input id="roundBudget" type="number" min="1" step="0.01" placeholder="تلقائي من مجموع الشهر">
+              <label for="roundBudget" data-i18n="roundBudgetLabel">المبلغ المتاح (اختياري مع التلقائي)</label>
+              <input id="roundBudget" type="number" min="1" step="0.01" data-i18n-placeholder="roundBudgetPlaceholder" placeholder="تلقائي من مجموع الشهر">
             </div>
             <div>
-              <label for="roundPerFamily">حصة الأسرة (مثال: 1000)</label>
+              <label for="roundPerFamily" data-i18n="roundPerFamilyLabel">حصة الأسرة (مثال: 1000)</label>
               <input id="roundPerFamily" type="number" min="1" step="0.01" value="1000" required>
             </div>
           </div>
           <label class="inline-check" style="margin-top:10px">
             <input type="checkbox" id="roundAutoFromCycle" checked>
-            <span>احتساب الميزانية وعدد الأسر تلقائيًا من مجموع الدورة الشهرية</span>
+            <span data-i18n="roundAutoFromCycleLabel">احتساب الميزانية وعدد الأسر تلقائيًا من مجموع الدورة الشهرية</span>
           </label>
-          <label for="roundCurrency">العملة</label>
+          <label for="roundCurrency" data-i18n="roundCurrencyLabel">العملة</label>
           <select id="roundCurrency">
-            <option value="TRY">TRY — ليرة تركية</option>
-            <option value="USD">USD — دولار</option>
-            <option value="SYP">SYP — ليرة سورية</option>
+            <option value="TRY" data-i18n="currencyTryOpt">TRY — ليرة تركية</option>
+            <option value="USD" data-i18n="currencyUsdOpt">USD — دولار</option>
+            <option value="SYP" data-i18n="currencySypOpt">SYP — ليرة سورية</option>
           </select>
           <div class="form-grid" style="margin-top:10px">
             <div>
-              <label for="roundCycleId">ربط بالدورة الشهرية (اختياري)</label>
+              <label for="roundCycleId" data-i18n="roundCycleLabel">ربط بالدورة الشهرية (اختياري)</label>
               <select id="roundCycleId">
-                <option value="">بدون ربط</option>
+                <option value="" data-i18n="roundNoLink">بدون ربط</option>
               </select>
             </div>
             <div>
-              <label for="roundCampaignId">حملة الأسر (اختياري)</label>
+              <label for="roundCampaignId" data-i18n="roundCampaignLabel">حملة الأسر (اختياري)</label>
               <select id="roundCampaignId">
-                <option value="">جميع الأسر النشطة</option>
+                <option value="" data-i18n="roundAllActiveFamilies">جميع الأسر النشطة</option>
               </select>
             </div>
           </div>
           <p class="muted" id="roundSeatsPreview" style="margin:10px 0 0;font-weight:700"></p>
           <div class="form-actions">
-            <button type="submit" class="btn dark small">فتح التصويت للأعضاء</button>
+            <button type="submit" class="btn dark small" data-i18n="roundOpenBtn">فتح التصويت للأعضاء</button>
           </div>
         </form>
       </div>
 
       <form id="teamMemberForm" class="campaign-admin-form" style="padding-top:12px;border-top:1px solid var(--color-border)">
         <div>
-          <label for="newMemberName">إضافة عضو جديد لقائمة الفريق</label>
-          <input id="newMemberName" type="text" placeholder="اسم العضو" required>
+          <label for="newMemberName" data-i18n="addMemberLabel">إضافة عضو جديد لقائمة الفريق</label>
+          <input id="newMemberName" type="text" data-i18n-placeholder="addMemberPlaceholder" placeholder="اسم العضو" required>
         </div>
         <div>
-          <label for="newMemberBranch">الفرع</label>
+          <label for="newMemberBranch" data-i18n="memberBranchLabel">الفرع</label>
           <select id="newMemberBranch">
-            <option value="turkey">فرع تركيا</option>
-            <option value="syria">فرع سوريا</option>
+            <option value="turkey" data-i18n="branchTurkeyFull">فرع تركيا</option>
+            <option value="syria" data-i18n="branchSyriaFull">فرع سوريا</option>
           </select>
         </div>
         <div class="wide">
-          <button type="submit" class="btn ghost small">إضافة العضو للقائمة</button>
+          <button type="submit" class="btn ghost small" data-i18n="addMemberBtn">إضافة العضو للقائمة</button>
         </div>
       </form>
     </section>
 
     <section class="panel admin-campaigns" id="sec-families" data-tab-panel="families" hidden>
-      <h2>إدارة الأسر المستفيدة (ترقيم تلقائي 01، 02...)</h2>
-      <p class="muted">هذه البيانات سرية وتظهر فقط للإدارة والمشرفين وأعضاء الفريق داخل بوابة التصويت ولا تُعرض للعامة أبدًا.</p>
+      <h2 data-i18n="familiesTitle">إدارة الأسر المستفيدة (ترقيم تلقائي 01، 02...)</h2>
+      <p class="muted" data-i18n="familiesHint">هذه البيانات سرية وتظهر فقط للإدارة والمشرفين وأعضاء الفريق داخل بوابة التصويت ولا تُعرض للعامة أبدًا.</p>
 
       <form id="familyForm" class="campaign-admin-form">
         <input type="hidden" id="familyEditId">
         <div>
-          <label for="famName">اسم الأسرة</label>
+          <label for="famName" data-i18n="famNameLabel">اسم الأسرة</label>
           <input id="famName" type="text" required>
         </div>
         <div>
-          <label for="famRegion">المنطقة</label>
-          <input id="famRegion" type="text" placeholder="الأتارب / حريتان / حلب...">
+          <label for="famRegion" data-i18n="famRegionLabel">المنطقة</label>
+          <input id="famRegion" type="text" data-i18n-placeholder="famRegionPlaceholder" placeholder="الأتارب / حريتان / حلب...">
         </div>
         <div>
-          <label for="famMembers">عدد الأفراد</label>
+          <label for="famMembers" data-i18n="famMembersLabel">عدد الأفراد</label>
           <input id="famMembers" type="number" min="1" step="1">
         </div>
         <div>
-          <label for="famStatus">حالة الأسرة</label>
+          <label for="famStatus" data-i18n="famStatusLabel">حالة الأسرة</label>
           <select id="famStatus">
-            <option value="active">نشطة (مؤهلة للتصويت)</option>
-            <option value="paused">موقوفة مؤقتًا</option>
-            <option value="graduated">مكتفية</option>
+            <option value="active" data-i18n="famStatusActive">نشطة (مؤهلة للتصويت)</option>
+            <option value="paused" data-i18n="famStatusPaused">موقوفة مؤقتًا</option>
+            <option value="graduated" data-i18n="famStatusGraduated">مكتفية</option>
           </select>
         </div>
         <div>
-          <label for="famFinancial">الوضع المادي</label>
-          <input id="famFinancial" type="text" placeholder="دخل معدوم / ضعيف...">
+          <label for="famFinancial" data-i18n="famFinancialLabel">الوضع المادي</label>
+          <input id="famFinancial" type="text" data-i18n-placeholder="famFinancialPlaceholder" placeholder="دخل معدوم / ضعيف...">
         </div>
         <div>
-          <label for="famFamily">الوضع الأسري</label>
-          <input id="famFamily" type="text" placeholder="أرملة تعيل أطفالًا...">
+          <label for="famFamily" data-i18n="famFamilyLabel">الوضع الأسري</label>
+          <input id="famFamily" type="text" data-i18n-placeholder="famFamilyPlaceholder" placeholder="أرملة تعيل أطفالًا...">
         </div>
         <div class="wide">
-          <label for="famHealth">الحالة الصحية / ملاحظات</label>
-          <input id="famHealth" type="text" placeholder="ديسك / ربو / غير متوفرة...">
+          <label for="famHealth" data-i18n="famHealthLabel">الحالة الصحية / ملاحظات</label>
+          <input id="famHealth" type="text" data-i18n-placeholder="famHealthPlaceholder" placeholder="ديسك / ربو / غير متوفرة...">
         </div>
         <div class="wide form-actions">
-          <button type="submit" class="btn dark small" id="familySubmit">إضافة الأسرة (ترقيم تلقائي)</button>
-          <button type="button" class="btn ghost small" id="familyCancel" hidden>إلغاء التعديل</button>
+          <button type="submit" class="btn dark small" id="familySubmit" data-i18n="famAddBtn">إضافة الأسرة (ترقيم تلقائي)</button>
+          <button type="button" class="btn ghost small" id="familyCancel" data-i18n="famCancelEditBtn" hidden>إلغاء التعديل</button>
         </div>
       </form>
 
@@ -336,18 +336,18 @@
         <table>
           <thead>
             <tr>
-              <th>الرقم</th>
-              <th>الاسم</th>
-              <th>المنطقة</th>
-              <th>الأفراد</th>
-              <th>الوضع المادي / الأسري</th>
-              <th>الحالة الصحية</th>
-              <th>آخر مساعدة</th>
-              <th>إجراء</th>
+              <th data-i18n="voteColNum">الرقم</th>
+              <th data-i18n="fullName">الاسم</th>
+              <th data-i18n="voteColRegion">المنطقة</th>
+              <th data-i18n="famMembersLabel">الأفراد</th>
+              <th data-i18n="famColFinFam">الوضع المادي / الأسري</th>
+              <th data-i18n="famColHealth">الحالة الصحية</th>
+              <th data-i18n="voteColLastAssist">آخر مساعدة</th>
+              <th data-i18n="action">إجراء</th>
             </tr>
           </thead>
           <tbody id="familiesAdminBody">
-            <tr><td colspan="8" class="muted">جارٍ التحميل...</td></tr>
+            <tr><td colspan="8" class="muted" data-i18n="loading">جارٍ التحميل...</td></tr>
           </tbody>
         </table>
       </div>
@@ -397,6 +397,7 @@
           <button type="button" class="filter-pill" data-admin-filter="approved" data-i18n="approved">مقبول</button>
           <button type="button" class="filter-pill" data-admin-filter="rejected" data-i18n="rejected">مرفوض</button>
         </div>
+        <button type="button" class="btn ghost small" id="exportDonationsCsvBtn" data-i18n="exportCsvBtn">تصدير Excel (CSV)</button>
       </div>
       <div class="table-wrap">
         <table>

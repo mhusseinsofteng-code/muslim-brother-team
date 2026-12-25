@@ -62,11 +62,11 @@ async function loadProfile() {
     const shortcuts = document.getElementById('profileRoleShortcuts');
     if (shortcuts) {
       const links = [];
-      if (isAdmin) links.push(`<a class="btn dark small" href="/admin.html">لوحة الإدارة</a>`);
+      if (isAdmin) links.push(`<a class="btn dark small" href="/admin.html">${profileEscape(t('adminTitle'))}</a>`);
       else links.push(`<a class="btn dark small" href="/donor.html">${profileEscape(t('myPortal'))}</a>`);
       if (isStaff) {
-        links.push(`<a class="btn small" href="/voting.html">بوابة التصويت</a>`);
-        links.push(`<a class="btn ghost small" href="/monthly-report.html">التقرير الشهري</a>`);
+        links.push(`<a class="btn small" href="/voting.html">${profileEscape(t('votingPortal'))}</a>`);
+        links.push(`<a class="btn ghost small" href="/monthly-report.html">${profileEscape(t('monthlyReportShort'))}</a>`);
       }
       shortcuts.innerHTML = links.join('');
     }

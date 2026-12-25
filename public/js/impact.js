@@ -7,6 +7,8 @@ const IMPACT_DEFAULT_IMAGES = [
 const DONUT_COLORS = ['#18493e', '#c6a054', '#2e7d67', '#8f6b29', '#4a9b82', '#d9be83'];
 
 let _impactLoggedIn = false;
+let _cachedPublicImpact = null;
+let _cachedPersonalImpact = null;
 
 function impactEscape(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -73,7 +75,7 @@ function renderImpactDonut(campaigns, general, totalUsdMinor, lang) {
   const slices = [];
   (campaigns || []).forEach(c => {
     if (Number(c.approved_usd_minor || 0) > 0) {
-      slices.push({ label: c.title, value: Number(c.approved_usd_minor) });
+      slices.push({ label: localizeField(c, 'title', c.title), value: Number(c.approved_usd_minor) });
     }
   });
   if (general && Number(general.approved_usd_minor || 0) > 0) {
@@ -126,7 +128,7 @@ function renderImpactDonut(campaigns, general, totalUsdMinor, lang) {
 }
 
 function renderPublicCampaignCard(item, totalUsdMinor, lang, isGeneral = false, idx = 0) {
-  const title = isGeneral ? t('generalDonationBucket') : item.title;
+  const title = isGeneral ? t('generalDonationBucket') : localizeField(item, 'title', item.title);
   const share = formatShareLabel(item.approved_usd_minor || 0, totalUsdMinor);
   const goalPct = !isGeneral && item.target_usd_minor > 0
     ? Math.min(100, Math.round((item.approved_usd_minor / item.target_usd_minor) * 100))
@@ -245,6 +247,61 @@ function renderPublicMonthly(rows, lang) {
   });
 }
 
+function renderPublicImpactFromCache() {
+  const total = document.getElementById('impactTotal');
+  const d = _cachedPublicImpact;
+  if (!total || !d) return;
+
+  const lang = localStorage.getItem('mbt-language') || 'ar';
+  const totalUsdMinor = Number(d.totalUsdMinor || 0);
+  total.textContent = formatImpactMoney(totalUsdMinor, 'USD', lang);
+
+  const countEl = document.getElementById('impactCount');
+  if (countEl) countEl.textContent = new Intl.NumberFormat(lang).format(d.approvedCount || 0);
+
+  const donorsEl = document.getElementById('impactDonors');
+  if (donorsEl) donorsEl.textContent = new Intl.NumberFormat(lang).format(d.totalDonors || 0);
+
+  const avgEl = document.getElementById('impactAvg');
+  if (avgEl) avgEl.textContent = formatImpactMoney(d.avgDonationUsdMinor || 0, 'USD', lang);
+
+  const updatedEl = document.getElementById('impactLastUpdated');
+  if (updatedEl && d.lastUpdatedAt) {
+    updatedEl.hidden = false;
+    updatedEl.textContent = `${t('lastUpdatedLabel')}: ${formatImpactDate(d.lastUpdatedAt, lang)}`;
+  }
+
+  const m = d.metrics || {};
+  [
+    ['families_supported', 'familiesStat', 'familiesValue'],
+    ['volunteers', 'volunteersStat', 'volunteersValue'],
+    ['projects_completed', 'projectsStat', 'projectsValue']
+  ].forEach(([key, box, value]) => {
+    const card = document.getElementById(box);
+    if (m[key] !== null && m[key] !== undefined) {
+      card.hidden = false;
+      document.getElementById(value).textContent = new Intl.NumberFormat(lang).format(m[key]);
+    } else if (card) {
+      card.hidden = true;
+    }
+  });
+
+  renderImpactDonut(d.campaigns || [], d.general, totalUsdMinor, lang);
+
+  const breakdownHost = document.getElementById('publicCampaignBreakdown');
+  if (breakdownHost) {
+    const cards = (d.campaigns || []).map((c, i) => renderPublicCampaignCard(c, totalUsdMinor, lang, false, i));
+    if (d.general && d.general.approved_count > 0) {
+      cards.push(renderPublicCampaignCard(d.general, totalUsdMinor, lang, true, cards.length));
+    }
+    breakdownHost.innerHTML = cards.length
+      ? cards.join('')
+      : `<p class="muted">${impactEscape(t('noPublicCampaignImpact'))}</p>`;
+  }
+
+  renderPublicMonthly(d.monthly || [], lang);
+}
+
 async function refreshPublicImpactSection() {
   const total = document.getElementById('impactTotal');
   if (!total) return;
@@ -255,55 +312,8 @@ async function refreshPublicImpactSection() {
       api('/api/public/impact')
     ]);
     _impactLoggedIn = Boolean(sessionUser);
-
-    const lang = localStorage.getItem('mbt-language') || 'ar';
-    const totalUsdMinor = Number(d.totalUsdMinor || 0);
-    total.textContent = formatImpactMoney(totalUsdMinor, 'USD', lang);
-
-    const countEl = document.getElementById('impactCount');
-    if (countEl) countEl.textContent = new Intl.NumberFormat(lang).format(d.approvedCount || 0);
-
-    const donorsEl = document.getElementById('impactDonors');
-    if (donorsEl) donorsEl.textContent = new Intl.NumberFormat(lang).format(d.totalDonors || 0);
-
-    const avgEl = document.getElementById('impactAvg');
-    if (avgEl) avgEl.textContent = formatImpactMoney(d.avgDonationUsdMinor || 0, 'USD', lang);
-
-    const updatedEl = document.getElementById('impactLastUpdated');
-    if (updatedEl && d.lastUpdatedAt) {
-      updatedEl.hidden = false;
-      updatedEl.textContent = `${t('lastUpdatedLabel')}: ${formatImpactDate(d.lastUpdatedAt, lang)}`;
-    }
-
-    const m = d.metrics || {};
-    [
-      ['families_supported', 'familiesStat', 'familiesValue'],
-      ['volunteers', 'volunteersStat', 'volunteersValue'],
-      ['projects_completed', 'projectsStat', 'projectsValue']
-    ].forEach(([key, box, value]) => {
-      const card = document.getElementById(box);
-      if (m[key] !== null && m[key] !== undefined) {
-        card.hidden = false;
-        document.getElementById(value).textContent = new Intl.NumberFormat(lang).format(m[key]);
-      } else if (card) {
-        card.hidden = true;
-      }
-    });
-
-    renderImpactDonut(d.campaigns || [], d.general, totalUsdMinor, lang);
-
-    const breakdownHost = document.getElementById('publicCampaignBreakdown');
-    if (breakdownHost) {
-      const cards = (d.campaigns || []).map((c, i) => renderPublicCampaignCard(c, totalUsdMinor, lang, false, i));
-      if (d.general && d.general.approved_count > 0) {
-        cards.push(renderPublicCampaignCard(d.general, totalUsdMinor, lang, true, cards.length));
-      }
-      breakdownHost.innerHTML = cards.length
-        ? cards.join('')
-        : `<p class="muted">${impactEscape(t('noPublicCampaignImpact'))}</p>`;
-    }
-
-    renderPublicMonthly(d.monthly || [], lang);
+    _cachedPublicImpact = d;
+    renderPublicImpactFromCache();
   } catch {
     total.textContent = '—';
   }
@@ -398,6 +408,59 @@ function renderPersonalCampaignCard(item, totalApprovedUsd, lang) {
   </article>`;
 }
 
+function renderPersonalImpactFromCache() {
+  const section = document.getElementById('personalImpactSection');
+  const guestBox = document.getElementById('personalImpactGuest');
+  const data = _cachedPersonalImpact;
+  if (!section || !data) return;
+
+  const lang = localStorage.getItem('mbt-language') || 'ar';
+  const s = data.summary || {};
+
+  section.hidden = false;
+  if (guestBox) guestBox.hidden = true;
+
+  const approvedUsdEl = document.getElementById('myApprovedUsd');
+  if (approvedUsdEl) approvedUsdEl.textContent = formatImpactMoney(s.approvedUsdMinor || 0, 'USD', lang);
+
+  const totalCountEl = document.getElementById('myTotalCount');
+  if (totalCountEl) totalCountEl.textContent = new Intl.NumberFormat(lang).format(s.totalCount || 0);
+
+  const statusBreakdownEl = document.getElementById('myStatusBreakdown');
+  if (statusBreakdownEl) {
+    const parts = [];
+    if (s.approvedCount) parts.push(`${s.approvedCount} ${t('approvedShort')}`);
+    if (s.pendingCount) parts.push(`${s.pendingCount} ${t('pendingShort')}`);
+    if (s.rejectedCount) parts.push(`${s.rejectedCount} ${t('rejectedShort')}`);
+    statusBreakdownEl.textContent = parts.join(' · ');
+  }
+
+  const campaignsCountEl = document.getElementById('myCampaignsCount');
+  if (campaignsCountEl) campaignsCountEl.textContent = new Intl.NumberFormat(lang).format(s.campaignsSupported || 0);
+
+  const pillsHost = document.getElementById('myCurrencyPills');
+  if (pillsHost) {
+    const currencies = (s.totalsByCurrency || []).filter(c => c.totalMinor > 0);
+    pillsHost.innerHTML = currencies.length
+      ? currencies.map(c => `<span class="currency-pill" dir="ltr">${formatImpactMoney(c.totalMinor, c.currency, lang)}</span>`).join('')
+      : '<span class="muted">—</span>';
+  }
+
+  const listHost = document.getElementById('personalCampaignBreakdown');
+  if (listHost) {
+    if (!data.byCampaign || !data.byCampaign.length) {
+      listHost.innerHTML = `<div class="empty-impact-state">
+        <p class="muted">${impactEscape(t('noPersonalImpactYet'))}</p>
+        <a class="btn dark small" href="/campaigns.html">${impactEscape(t('exploreCampaigns'))}</a>
+      </div>`;
+    } else {
+      listHost.innerHTML = data.byCampaign
+        .map(item => renderPersonalCampaignCard(item, s.approvedUsdMinor || 0, lang))
+        .join('');
+    }
+  }
+}
+
 async function refreshPersonalImpactSection() {
   const section = document.getElementById('personalImpactSection');
   const guestBox = document.getElementById('personalImpactGuest');
@@ -419,52 +482,8 @@ async function refreshPersonalImpactSection() {
     }
     if (!response.ok) return;
 
-    const data = await response.json();
-    const lang = localStorage.getItem('mbt-language') || 'ar';
-    const s = data.summary || {};
-
-    section.hidden = false;
-    if (guestBox) guestBox.hidden = true;
-
-    const approvedUsdEl = document.getElementById('myApprovedUsd');
-    if (approvedUsdEl) approvedUsdEl.textContent = formatImpactMoney(s.approvedUsdMinor || 0, 'USD', lang);
-
-    const totalCountEl = document.getElementById('myTotalCount');
-    if (totalCountEl) totalCountEl.textContent = new Intl.NumberFormat(lang).format(s.totalCount || 0);
-
-    const statusBreakdownEl = document.getElementById('myStatusBreakdown');
-    if (statusBreakdownEl) {
-      const parts = [];
-      if (s.approvedCount) parts.push(`${s.approvedCount} ${t('approvedShort')}`);
-      if (s.pendingCount) parts.push(`${s.pendingCount} ${t('pendingShort')}`);
-      if (s.rejectedCount) parts.push(`${s.rejectedCount} ${t('rejectedShort')}`);
-      statusBreakdownEl.textContent = parts.join(' · ');
-    }
-
-    const campaignsCountEl = document.getElementById('myCampaignsCount');
-    if (campaignsCountEl) campaignsCountEl.textContent = new Intl.NumberFormat(lang).format(s.campaignsSupported || 0);
-
-    const pillsHost = document.getElementById('myCurrencyPills');
-    if (pillsHost) {
-      const currencies = (s.totalsByCurrency || []).filter(c => c.totalMinor > 0);
-      pillsHost.innerHTML = currencies.length
-        ? currencies.map(c => `<span class="currency-pill" dir="ltr">${formatImpactMoney(c.totalMinor, c.currency, lang)}</span>`).join('')
-        : '<span class="muted">—</span>';
-    }
-
-    const listHost = document.getElementById('personalCampaignBreakdown');
-    if (listHost) {
-      if (!data.byCampaign || !data.byCampaign.length) {
-        listHost.innerHTML = `<div class="empty-impact-state">
-          <p class="muted">${impactEscape(t('noPersonalImpactYet'))}</p>
-          <a class="btn dark small" href="/campaigns.html">${impactEscape(t('exploreCampaigns'))}</a>
-        </div>`;
-      } else {
-        listHost.innerHTML = data.byCampaign
-          .map(item => renderPersonalCampaignCard(item, s.approvedUsdMinor || 0, lang))
-          .join('');
-      }
-    }
+    _cachedPersonalImpact = await response.json();
+    renderPersonalImpactFromCache();
   } catch {
     section.hidden = true;
   }
@@ -498,4 +517,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initImpactActions();
   refreshImpactPage();
 });
-document.addEventListener('mbt:languageChanged', refreshImpactPage);
+document.addEventListener('mbt:languageChanged', () => {
+  renderPublicImpactFromCache();
+  renderPersonalImpactFromCache();
+});

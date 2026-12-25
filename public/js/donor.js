@@ -1,4 +1,6 @@
 let cachedDonorDonations = [];
+let cachedDonorUser = null;
+let cachedDonorCampaigns = [];
 let activeDonorStatusFilter = 'all';
 
 function statusLabel(s) {
@@ -47,10 +49,26 @@ function renderDonorTable() {
   });
 }
 
+function renderDonorGreetingAndCampaigns() {
+  if (cachedDonorUser) {
+    const w = document.getElementById('welcome');
+    if (w) w.textContent = `${t('welcome')} ${cachedDonorUser.full_name}`;
+  }
+  const select = document.getElementById('campaignId');
+  if (select && cachedDonorCampaigns.length) {
+    const prevVal = select.value;
+    const activeCamps = cachedDonorCampaigns.filter(c => c.status === 'active');
+    select.innerHTML = `<option value="" data-i18n="noCampaign">${escapeDonor(t('noCampaign'))}</option>` +
+      activeCamps.map(c => `<option value="${c.id}">${escapeDonor(localizeField(c, 'title', c.title))}</option>`).join('');
+    if (prevVal) select.value = prevVal;
+  }
+}
+
 async function loadDonor() {
   try {
     const me = await api('/api/auth/me');
-    document.getElementById('welcome').textContent = `${t('welcome')} ${me.user.full_name}`;
+    cachedDonorUser = me.user;
+    renderDonorGreetingAndCampaigns();
 
     const data = await api('/api/donations/mine');
     cachedDonorDonations = data.donations || [];
@@ -69,9 +87,8 @@ async function loadDonor() {
 }
 
 document.addEventListener('mbt:languageChanged', () => {
-  if (document.readyState === 'complete' || document.readyState === 'interactive') {
-    loadDonor();
-  }
+  renderDonorGreetingAndCampaigns();
+  renderDonorTable();
 });
 
 async function loadDonorCampaigns() {
@@ -79,14 +96,10 @@ async function loadDonorCampaigns() {
   if (!select) return;
   try {
     const { campaigns } = await api('/api/public/campaigns');
+    cachedDonorCampaigns = campaigns || [];
+    renderDonorGreetingAndCampaigns();
     const selected = new URLSearchParams(location.search).get('campaign');
-    campaigns.filter(c => c.status === 'active').forEach(c => {
-      const o = document.createElement('option');
-      o.value = c.id;
-      o.textContent = c.title;
-      o.selected = String(c.id) === selected;
-      select.appendChild(o);
-    });
+    if (selected) select.value = selected;
   } catch {}
 }
 
@@ -151,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  document.getElementById('logout').addEventListener('click', async () => {
+  document.getElementById('logout')?.addEventListener('click', async () => {
     await api('/api/auth/logout', { method: 'POST' });
     location.href = '/';
   });

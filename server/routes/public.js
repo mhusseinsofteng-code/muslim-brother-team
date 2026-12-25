@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { createRateLimiter } = require('../middleware/rateLimit');
+const { parseI18n } = require('../services/translator');
 
 const router = express.Router();
 
@@ -31,7 +32,7 @@ router.get('/public/impact', (req, res, next) => {
     const metrics = db.prepare('SELECT families_supported, volunteers, projects_completed FROM impact_metrics WHERE id = 1').get() || {};
 
     const campaigns = db.prepare(`
-      SELECT c.id, c.title, c.status, c.target_usd_minor, c.image_url,
+      SELECT c.id, c.title, c.status, c.target_usd_minor, c.image_url, c.i18n_json,
         COALESCE(SUM(CASE WHEN d.status = 'approved' THEN d.amount_usd_minor ELSE 0 END), 0) AS approved_usd_minor,
         COUNT(CASE WHEN d.status = 'approved' THEN 1 END) AS approved_count,
         COUNT(DISTINCT CASE WHEN d.status = 'approved' THEN d.donor_user_id END) AS donor_count,
@@ -45,6 +46,7 @@ router.get('/public/impact', (req, res, next) => {
       ORDER BY approved_usd_minor DESC, approved_count DESC, c.id DESC
     `).all().map(c => ({
       ...c,
+      i18n: parseI18n(c.i18n_json),
       avg_usd_minor: c.approved_count > 0 ? Math.round(c.approved_usd_minor / c.approved_count) : 0
     }));
 
@@ -101,7 +103,7 @@ router.get('/public/impact', (req, res, next) => {
 router.get('/public/campaigns', (req, res, next) => {
   try {
     const campaigns = db.prepare(`
-      SELECT c.id, c.title, c.description, c.target_usd_minor, c.image_url, c.status, c.starts_at, c.ends_at,
+      SELECT c.id, c.title, c.description, c.target_usd_minor, c.image_url, c.status, c.starts_at, c.ends_at, c.i18n_json,
         COALESCE(SUM(CASE WHEN d.status = 'approved' THEN d.amount_usd_minor ELSE 0 END), 0) AS raised_usd_minor,
         COUNT(CASE WHEN d.status = 'approved' THEN 1 END) AS approved_donations,
         COUNT(DISTINCT CASE WHEN d.status = 'approved' THEN d.donor_user_id END) AS donor_count
@@ -109,7 +111,7 @@ router.get('/public/campaigns', (req, res, next) => {
       WHERE c.status IN ('active', 'completed')
       GROUP BY c.id
       ORDER BY CASE c.status WHEN 'active' THEN 0 ELSE 1 END, c.id DESC
-    `).all();
+    `).all().map(c => ({ ...c, i18n: parseI18n(c.i18n_json) }));
     res.set('Cache-Control', 'no-store');
     res.json({ campaigns });
   } catch (error) {

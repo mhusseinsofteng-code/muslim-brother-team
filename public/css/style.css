@@ -112,6 +112,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--topbar-height) + var(--space-6));
@@ -1299,9 +1303,10 @@ a {
    ========================================================================== */
 .auth-wrap {
   min-height: calc(100dvh - var(--topbar-height));
-  display: grid;
-  place-items: center;
-  padding: clamp(2rem, 5vw, 3.5rem) var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1.5rem, 4vw, 2.5rem) var(--space-4);
 }
 
 .login-scene {
@@ -3008,8 +3013,12 @@ body {
 
 /* Profile Page */
 .profile-hero-card {
-  justify-content: space-between;
+  justify-content: flex-start;
   flex-wrap: wrap;
+}
+
+.profile-hero-card .dashboard-identity-copy {
+  flex: 1 1 240px;
 }
 
 .profile-avatar {
@@ -3595,4 +3604,38 @@ html[data-theme="dark"] .admin-tab.active {
   .live-status-board {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* ==========================================================================
+   23. KPI OVERFLOW FIX & VOTING LIVE MONTHLY FUND BANNER
+   ========================================================================== */
+.stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+}
+
+.stat {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.stat strong {
+  font-size: clamp(1.15rem, 1.9vw, 1.55rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.admin-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  width: 100%;
+  max-width: 100%;
+}
+
+.admin-tab {
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.3;
+  text-align: center;
 }

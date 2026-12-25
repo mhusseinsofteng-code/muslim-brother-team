@@ -206,6 +206,13 @@ const roundColumns = db.prepare('PRAGMA table_info(voting_rounds)').all().map((c
 if (!roundColumns.includes('auto_from_cycle')) {
     db.exec('ALTER TABLE voting_rounds ADD COLUMN auto_from_cycle INTEGER NOT NULL DEFAULT 1 CHECK (auto_from_cycle IN (0, 1))');
 }
+// Trilingual i18n JSON column migrations for dynamic content (families, campaigns, monthly cycles, voting rounds)
+['families', 'campaigns', 'monthly_cycles', 'voting_rounds'].forEach((tbl) => {
+    const cols = db.prepare(`PRAGMA table_info(${tbl})`).all().map((c) => c.name);
+    if (!cols.includes('i18n_json')) {
+        db.exec(`ALTER TABLE ${tbl} ADD COLUMN i18n_json TEXT`);
+    }
+});
 db.prepare("INSERT OR IGNORE INTO roles(name) VALUES ('donor'), ('admin'), ('team_member'), ('supervisor')").run();
 
 // Optional production bootstrap for free-tier cloud hosts (e.g. Render.com without interactive shell):
@@ -229,26 +236,68 @@ if (process.env.SEED_DEMO === 'true') {
     const campaignCount = db.prepare('SELECT COUNT(*) AS count FROM campaigns').get().count;
     if (campaignCount === 0) {
         const insertCampaign = db.prepare(`
-          INSERT INTO campaigns(title, description, target_usd_minor, image_url, status, starts_at)
-          VALUES (?, ?, ?, ?, 'active', date('now'))
+          INSERT INTO campaigns(title, description, target_usd_minor, image_url, status, starts_at, i18n_json)
+          VALUES (?, ?, ?, ?, 'active', date('now'), ?)
         `);
         insertCampaign.run(
           'سلال غذائية للأسر المتعففة',
           'توفير سلال غذائية شهرية متكاملة للأسر المحتاجة مع الحفاظ الكامل على كرامتهم وخصوصيتهم.',
           500000,
-          '/images/campaign-food.jpg'
+          '/images/campaign-food.jpg',
+          JSON.stringify({
+            ar: {
+              title: 'سلال غذائية للأسر المتعففة',
+              description: 'توفير سلال غذائية شهرية متكاملة للأسر المحتاجة مع الحفاظ الكامل على كرامتهم وخصوصيتهم.'
+            },
+            tr: {
+              title: 'İhtiyaç Sahibi Ailelere Gıda Kolileri',
+              description: 'İhtiyaç sahibi ailelere onurlarını ve mahremiyetlerini tamamen koruyarak aylık kapsamlı gıda kolileri ulaştırıyoruz.'
+            },
+            en: {
+              title: 'Monthly Food Baskets for Families',
+              description: 'Providing complete monthly food baskets to families in need while fully preserving their dignity and privacy.'
+            }
+          })
         );
         insertCampaign.run(
           'كسوة الشتاء والتدفئة',
           'تأمين مستلزمات التدفئة والملابس الشتوية للأطفال والأسر في المناطق الأشد احتياجًا.',
           350000,
-          '/images/campaign-winter.jpg'
+          '/images/campaign-winter.jpg',
+          JSON.stringify({
+            ar: {
+              title: 'كسوة الشتاء والتدفئة',
+              description: 'تأمين مستلزمات التدفئة والملابس الشتوية للأطفال والأسر في المناطق الأشد احتياجًا.'
+            },
+            tr: {
+              title: 'Kışlık Giysi ve Isınma Desteği',
+              description: 'En çok ihtiyaç duyulan bölgelerdeki çocuklara ve ailelere ısınma malzemeleri ve kışlık giysi temin ediyoruz.'
+            },
+            en: {
+              title: 'Winter Clothing & Heating Support',
+              description: 'Supplying heating essentials and warm winter clothing for children and families in the hardest-hit areas.'
+            }
+          })
         );
         insertCampaign.run(
           'دعم التعليم واللوازم المدرسية',
           'تغطية الحقائب والقرطاسية والرسوم الأساسية للطلاب المحتاجين لضمان استمرار تعليمهم.',
           250000,
-          '/images/campaign-education.jpg'
+          '/images/campaign-education.jpg',
+          JSON.stringify({
+            ar: {
+              title: 'دعم التعليم واللوازم المدرسية',
+              description: 'تغطية الحقائب والقرطاسية والرسوم الأساسية للطلاب المحتاجين لضمان استمرار تعليمهم.'
+            },
+            tr: {
+              title: 'Eğitim ve Okul Malzemeleri Desteği',
+              description: 'İhtiyaç sahibi öğrencilerin eğitimlerine devam edebilmeleri için okul çantası, kırtasiye ve temel masraflarını karşılıyoruz.'
+            },
+            en: {
+              title: 'Education & School Supplies Support',
+              description: 'Covering backpacks, stationery, and essential fees for students in need so they can stay in school.'
+            }
+          })
         );
         db.prepare("UPDATE impact_metrics SET families_supported = COALESCE(families_supported, 42), volunteers = COALESCE(volunteers, 18), projects_completed = COALESCE(projects_completed, 6) WHERE id = 1").run();
         console.log('[Bootstrap] Demo campaigns and impact metrics seeded.');

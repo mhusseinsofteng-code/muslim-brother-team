@@ -37,17 +37,19 @@ function campaignCard(c, idx) {
   const targetText = new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD' }).format(target / 100);
   const donorUnit = donors === 1 ? t('donorUnitSingular') : t('donorsUnit');
   const donateBase = isLoggedInForCampaigns ? '/donor.html' : '/login.html';
+  const cTitle = localizeField(c, 'title', c.title);
+  const cDesc = localizeField(c, 'description', c.description);
 
   return `<article class="campaign-card">
-    <img src="${campaignEscape(image)}" alt="${campaignEscape(c.title)}" loading="lazy" width="640" height="400" onerror="this.src='/images/campaign-food.jpg'">
+    <img src="${campaignEscape(image)}" alt="${campaignEscape(cTitle)}" loading="lazy" width="640" height="400" onerror="this.src='/images/campaign-food.jpg'">
     <div class="campaign-content">
-      <h3>${campaignEscape(c.title)}</h3>
-      <p>${campaignEscape(c.description)}</p>
+      <h3>${campaignEscape(cTitle)}</h3>
+      <p>${campaignEscape(cDesc)}</p>
       <div class="campaign-meta">
         <span>${t('raised')}: <strong>${raisedText}</strong></span>
         <strong>${pct}%</strong>
       </div>
-      <div class="campaign-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${campaignEscape(c.title)}">
+      <div class="campaign-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${campaignEscape(cTitle)}">
         <span style="width:${pct}%"></span>
       </div>
       <div class="campaign-meta">
@@ -81,10 +83,13 @@ function openCampaignPreview(campaign) {
   dialog.setAttribute('role', 'dialog');
   dialog.setAttribute('aria-modal', 'true');
 
+  const cTitle = localizeField(campaign, 'title', campaign.title);
+  const cDesc = localizeField(campaign, 'description', campaign.description);
+
   dialog.innerHTML = `
-    <img class="campaign-modal-img" src="${campaignEscape(image)}" alt="${campaignEscape(campaign.title)}">
-    <h3>${campaignEscape(campaign.title)}</h3>
-    <p class="muted">${campaignEscape(campaign.description)}</p>
+    <img class="campaign-modal-img" src="${campaignEscape(image)}" alt="${campaignEscape(cTitle)}">
+    <h3>${campaignEscape(cTitle)}</h3>
+    <p class="muted">${campaignEscape(cDesc)}</p>
     <div class="campaign-modal-stats">
       <div><small class="muted">${t('raised')}</small><strong dir="ltr">${fmt(raised)}</strong></div>
       <div><small class="muted">${t('goal')}</small><strong dir="ltr">${fmt(target)}</strong></div>

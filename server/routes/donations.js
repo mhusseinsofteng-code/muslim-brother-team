@@ -2,6 +2,7 @@ const express = require('express');
 const db = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { convertMinorToUsd } = require('../services/fx');
+const { syncUserDonationsForMonth } = require('../services/monthlySync');
 
 const router = express.Router();
 
@@ -58,6 +59,9 @@ router.post('/donations', requireAuth, async (req, res, next) => {
       fxRateToUsd,
       amountUsdMinor
     );
+
+    const monthKey = new Date().toISOString().slice(0, 7);
+    await syncUserDonationsForMonth(req.user.id, monthKey, req.user.id);
 
     res.status(201).json({
       id: result.lastInsertRowid,

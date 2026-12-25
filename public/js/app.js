@@ -5,6 +5,26 @@ function t(key) {
     return translations[lang]?.[key] ?? translations.ar[key] ?? key;
 }
 
+function tFmt(key, vars = {}) {
+    let text = t(key);
+    for (const [k, v] of Object.entries(vars)) {
+        text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v ?? ''));
+    }
+    return text;
+}
+
+function localizeField(record, fieldName, fallback = '') {
+    if (!record) return fallback;
+    const lang = localStorage.getItem('mbt-language') || 'ar';
+    const localized = record.i18n?.[lang]?.[fieldName];
+    if (typeof localized === 'string' && localized.trim()) return localized;
+    const raw = record[fieldName];
+    if (typeof raw === 'string' && raw.trim()) return raw;
+    return fallback;
+}
+window.tFmt = tFmt;
+window.localizeField = localizeField;
+
 if (typeof window.getSessionUser !== 'function') {
     let _sessionUserPromise = null;
     window.getSessionUser = function () {
@@ -74,6 +94,11 @@ function setLanguage(lang, { notify = true } = {}) {
         if (mapped) {
             document.title = `${mapped} — ${dict.brand || ''}`.trim();
         }
+    }
+
+    const scrollTopBtn = document.getElementById('scrollTopBtn');
+    if (scrollTopBtn && dict.backToTop) {
+        scrollTopBtn.setAttribute('aria-label', dict.backToTop);
     }
 
     if (notify) {
@@ -253,6 +278,18 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.addEventListener('click', () => {
             setLanguage(btn.dataset.language, { notify: true });
         });
+    });
+
+    // Global keyboard shortcut: press "/" outside inputs to focus the page's search box
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+        const tag = (document.activeElement?.tagName || '').toLowerCase();
+        if (['input', 'textarea', 'select'].includes(tag)) return;
+        const search = document.querySelector('input[type="search"]');
+        if (search) {
+            e.preventDefault();
+            search.focus();
+        }
     });
 });
 

@@ -2,6 +2,8 @@ const express = require('express');
 const db = require('../db');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { convertMinorToUsd } = require('../services/fx');
+const { syncUserDonationsForMonth } = require('../services/monthlySync');
+const { buildRecordI18n, parseI18n } = require('../services/translator');
 
 const router = express.Router();
 
@@ -55,19 +57,19 @@ router.get('/campaigns', (req, res, next) => {
   try {
     const campaigns = db.prepare(`
       SELECT c.id, c.title, c.description, c.target_usd_minor, c.image_url, c.status,
-        c.starts_at, c.ends_at, c.is_family_campaign,
+        c.starts_at, c.ends_at, c.is_family_campaign, c.i18n_json,
         COALESCE(SUM(CASE WHEN d.status = 'approved' THEN d.amount_usd_minor ELSE 0 END), 0) AS raised_usd_minor,
         COUNT(d.id) AS donation_count
       FROM campaigns c LEFT JOIN donations d ON d.campaign_id = c.id
       GROUP BY c.id ORDER BY c.id DESC
-    `).all();
+    `).all().map(c => ({ ...c, i18n: parseI18n(c.i18n_json) }));
     res.json({ campaigns });
   } catch (error) {
     next(error);
   }
 });
 
-router.post('/campaigns', (req, res, next) => {
+router.post('/campaigns', async (req, res, next) => {
   try {
     const { title, description, targetUsd, imageUrl, status, startsAt, endsAt, isFamilyCampaign } = req.body;
     const target = Number(targetUsd);
@@ -86,9 +88,11 @@ router.post('/campaigns', (req, res, next) => {
       return res.status(400).json({ error: 'رابط الصورة غير صالح.' });
     }
 
+    const i18nJson = await buildRecordI18n({ title: title.trim(), description: description.trim() });
+
     const result = db.prepare(
-      'INSERT INTO campaigns(title,description,target_usd_minor,image_url,status,starts_at,ends_at,is_family_campaign) VALUES(?,?,?,?,?,?,?,?)'
-    ).run(title.trim(), description.trim(), Math.round(target * 100), imageUrl || null, safeStatus, startsAt || null, endsAt || null, familyFlag);
+      'INSERT INTO campaigns(title,description,target_usd_minor,image_url,status,starts_at,ends_at,is_family_campaign,i18n_json) VALUES(?,?,?,?,?,?,?,?,?)'
+    ).run(title.trim(), description.trim(), Math.round(target * 100), imageUrl || null, safeStatus, startsAt || null, endsAt || null, familyFlag, i18nJson);
 
     res.status(201).json({ id: result.lastInsertRowid });
   } catch (error) {
@@ -96,7 +100,7 @@ router.post('/campaigns', (req, res, next) => {
   }
 });
 
-router.patch('/campaigns/:id', (req, res, next) => {
+router.patch('/campaigns/:id', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const current = db.prepare('SELECT * FROM campaigns WHERE id = ?').get(id);
@@ -124,8 +128,10 @@ router.patch('/campaigns/:id', (req, res, next) => {
       return res.status(400).json({ error: 'رابط الصورة غير صالح.' });
     }
 
+    const i18nJson = await buildRecordI18n({ title: nextTitle.trim(), description: nextDescription.trim() });
+
     db.prepare(
-      "UPDATE campaigns SET title=?,description=?,target_usd_minor=?,image_url=?,status=?,starts_at=?,ends_at=?,is_family_campaign=?,updated_at=datetime('now') WHERE id=?"
+      "UPDATE campaigns SET title=?,description=?,target_usd_minor=?,image_url=?,status=?,starts_at=?,ends_at=?,is_family_campaign=?,i18n_json=?,updated_at=datetime('now') WHERE id=?"
     ).run(
       nextTitle.trim(),
       nextDescription.trim(),
@@ -135,6 +141,7 @@ router.patch('/campaigns/:id', (req, res, next) => {
       startsAt === undefined ? current.starts_at : startsAt || null,
       endsAt === undefined ? current.ends_at : endsAt || null,
       nextFamilyFlag,
+      i18nJson,
       id
     );
     res.json({ ok: true });
@@ -205,7 +212,7 @@ router.patch('/donations/:id/status', async (req, res, next) => {
       return res.status(400).json({ error: 'الحالة المطلوبة غير صحيحة.' });
     }
     const donation = db.prepare(
-      "SELECT id, amount_minor, currency, fx_rate_to_usd, amount_usd_minor FROM donations WHERE id = ? AND status = 'pending'"
+      "SELECT id, donor_user_id, amount_minor, currency, fx_rate_to_usd, amount_usd_minor, created_at FROM donations WHERE id = ? AND status = 'pending'"
     ).get(Number(req.params.id));
 
     if (!donation) {
@@ -229,6 +236,7 @@ router.patch('/donations/:id/status', async (req, res, next) => {
     if (!result.changes) {
       return res.status(404).json({ error: 'لم يُعثر على تبرع معلّق بهذا الرقم.' });
     }
+    await syncUserDonationsForMonth(donation.donor_user_id, String(donation.created_at || '').slice(0, 7), req.user.id);
     res.json({ ok: true, fxRateToUsd: rate, amountUsdMinor: usdMinor });
   } catch (error) {
     next(error);
@@ -257,6 +265,7 @@ router.patch('/donations/:id', async (req, res, next) => {
       WHERE id = ?
     `).run(amountMinor, currency, fxRateToUsd, amountUsdMinor, id);
 
+    await syncUserDonationsForMonth(current.donor_user_id, String(current.created_at || '').slice(0, 7), req.user.id);
     res.json({ ok: true, amountMinor, currency, amountUsdMinor });
   } catch (error) {
     next(error);
@@ -264,11 +273,13 @@ router.patch('/donations/:id', async (req, res, next) => {
 });
 
 // Delete a donation completely so its amount is immediately removed from all totals
-router.delete('/donations/:id', (req, res, next) => {
+router.delete('/donations/:id', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
-    const result = db.prepare('DELETE FROM donations WHERE id = ?').run(id);
-    if (!result.changes) return res.status(404).json({ error: 'التبرع غير موجود.' });
+    const current = db.prepare('SELECT donor_user_id, created_at FROM donations WHERE id = ?').get(id);
+    if (!current) return res.status(404).json({ error: 'التبرع غير موجود.' });
+    db.prepare('DELETE FROM donations WHERE id = ?').run(id);
+    await syncUserDonationsForMonth(current.donor_user_id, String(current.created_at || '').slice(0, 7), req.user.id);
     res.json({ ok: true });
   } catch (error) {
     next(error);
@@ -295,7 +306,7 @@ router.get('/users', (req, res, next) => {
 });
 
 // Securely link a registered user account to one of the official pre-loaded team_members
-router.patch('/users/:id/link-member', (req, res, next) => {
+router.patch('/users/:id/link-member', async (req, res, next) => {
   try {
     const userId = Number(req.params.id);
     const memberId = req.body.memberId === '' || req.body.memberId == null ? null : Number(req.body.memberId);
@@ -309,11 +320,13 @@ router.patch('/users/:id/link-member', (req, res, next) => {
         const member = db.prepare('SELECT id, full_name FROM team_members WHERE id = ? AND is_active = 1').get(memberId);
         if (!member) throw Object.assign(new Error('العضو غير موجود في القائمة.'), { status: 404 });
         db.prepare('UPDATE team_members SET user_id = ? WHERE id = ?').run(userId, memberId);
-        // Sync user's display name to the official roster name cleanly
         db.prepare('UPDATE users SET full_name = ? WHERE id = ?').run(member.full_name, userId);
       }
     });
     linkTx();
+    if (memberId !== null) {
+      await syncUserDonationsForMonth(userId, new Date().toISOString().slice(0, 7), req.user.id);
+    }
     res.json({ ok: true });
   } catch (error) {
     next(error);

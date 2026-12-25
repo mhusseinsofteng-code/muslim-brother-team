@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0c2620">
-  <title>التقرير الشهري — فريق المسلم أخو المسلم</title>
+  <title data-page-title="reportPageTitle">التقرير الشهري — فريق المسلم أخو المسلم</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="/css/style.css">
@@ -19,25 +19,25 @@
   <main id="main-content" class="container dashboard">
     <div class="report-toolbar no-print">
       <div class="report-toolbar-group">
-        <label for="cycleSelect" style="margin:0">اختر الشهر:</label>
+        <label for="cycleSelect" style="margin:0" data-i18n="reportChooseMonth">اختر الشهر:</label>
         <select id="cycleSelect" style="width:auto;min-width:210px"></select>
-        <select id="displayCurrency" style="width:auto;min-width:130px" aria-label="عملة العرض">
-          <option value="TRY">TRY — ليرة تركية</option>
-          <option value="USD">USD — دولار</option>
-          <option value="SYP">SYP — ليرة سورية</option>
+        <select id="displayCurrency" style="width:auto;min-width:130px" data-i18n-aria="reportCurrencyAria" aria-label="عملة العرض">
+          <option value="TRY" data-i18n="currencyTryOpt">TRY — ليرة تركية</option>
+          <option value="USD" data-i18n="currencyUsdOpt">USD — دولار</option>
+          <option value="SYP" data-i18n="currencySypOpt">SYP — ليرة سورية</option>
         </select>
       </div>
       <div class="report-toolbar-group">
         <label id="hideAmountsWrap" class="inline-check" hidden>
           <input type="checkbox" id="hideAmountsToggle" checked>
-          <span>إخفاء المبالغ الفردية (نسخة الفريق)</span>
+          <span data-i18n="reportHideAmounts">إخفاء المبالغ الفردية (نسخة الفريق)</span>
         </label>
-        <button type="button" class="btn small" id="myContributionBtn">أرسل مساهمتي لهذا الشهر</button>
-        <button type="button" class="btn ghost small" id="editDistributedBtn" hidden>تعديل المبلغ المُرسل</button>
-        <button type="button" class="btn ghost small" id="copyWhatsappBtn">نسخ رسالة الواتساب</button>
-        <a class="btn ghost small" id="openWhatsappBtn" href="#" target="_blank" rel="noopener">فتح في واتساب</a>
-        <button type="button" class="btn dark small" id="printPdfBtn">حفظ / طباعة PDF</button>
-        <a class="btn small" href="/voting.html">بوابة التصويت</a>
+        <button type="button" class="btn small" id="myContributionBtn" data-i18n="reportSendMyContrib">أرسل مساهمتي لهذا الشهر</button>
+        <button type="button" class="btn ghost small" id="editDistributedBtn" data-i18n="reportEditDistributed" hidden>تعديل المبلغ المُرسل</button>
+        <button type="button" class="btn ghost small" id="copyWhatsappBtn" data-i18n="reportCopyWa">نسخ رسالة الواتساب</button>
+        <a class="btn ghost small" id="openWhatsappBtn" href="#" target="_blank" rel="noopener" data-i18n="reportOpenWa">فتح في واتساب</a>
+        <button type="button" class="btn dark small" id="printPdfBtn" data-i18n="reportPrintPdf">حفظ / طباعة PDF</button>
+        <a class="btn small" href="/voting.html" data-i18n="votingPortal">بوابة التصويت</a>
       </div>
     </div>
 
@@ -47,43 +47,43 @@
     <article class="pdf-sheet" id="pdfSheet">
       <header class="pdf-header">
         <div class="pdf-brand">
-          <img src="/images/team-logo.webp" alt="شعار فريق المسلم أخو المسلم" width="68" height="68">
+          <img src="/images/team-logo.webp" data-i18n-alt="brandLogoAlt" alt="شعار فريق المسلم أخو المسلم" width="68" height="68">
           <div>
-            <p class="pdf-eyebrow">تقرير مالي شهري موثّق</p>
-            <h1 id="reportTitle">فريق المسلم أخو المسلم</h1>
+            <p class="pdf-eyebrow" data-i18n="reportEyebrow">تقرير مالي شهري موثّق</p>
+            <h1 id="reportTitle" data-i18n="brand">فريق المسلم أخو المسلم</h1>
             <p id="reportMeta" class="pdf-sub">—</p>
           </div>
         </div>
         <div class="pdf-rate-box" id="reportRatesBox">
-          <small>أسعار الصرف المعتمدة</small>
+          <small data-i18n="reportRatesLabel">أسعار الصرف المعتمدة</small>
           <strong id="reportRatesText" dir="ltr">—</strong>
         </div>
       </header>
 
       <section class="pdf-kpis">
         <div class="pdf-kpi">
-          <span>الرصيد المرحّل من الشهر السابق</span>
+          <span data-i18n="reportKpiCarryover">الرصيد المرحّل من الشهر السابق</span>
           <strong id="kpiCarryover" dir="ltr">0</strong>
         </div>
         <div class="pdf-kpi pdf-kpi-highlight">
-          <span>المحصّل هذا الشهر</span>
+          <span data-i18n="reportKpiCollected">المحصّل هذا الشهر</span>
           <strong id="kpiCollected" dir="ltr">0</strong>
           <small id="kpiCollectedAlt" dir="ltr"></small>
         </div>
         <div class="pdf-kpi">
-          <span>المُرسل للأسر هذا الشهر</span>
+          <span data-i18n="reportKpiDistributed">المُرسل للأسر هذا الشهر</span>
           <strong id="kpiDistributed" dir="ltr">0</strong>
         </div>
         <div class="pdf-kpi pdf-kpi-gold">
-          <span>المتبقي للشهر القادم</span>
+          <span data-i18n="reportKpiRemaining">المتبقي للشهر القادم</span>
           <strong id="kpiRemaining" dir="ltr">0</strong>
         </div>
       </section>
 
       <section class="pdf-participation">
         <div class="campaign-meta">
-          <strong id="participationHeadline">نسبة مساهمة الأعضاء: 0%</strong>
-          <span id="participationCounts">0 / 0 عضو</span>
+          <strong id="participationHeadline">0%</strong>
+          <span id="participationCounts">0 / 0</span>
         </div>
         <div class="campaign-progress" style="height:14px;margin-top:8px">
           <span id="participationBar" style="width:0%"></span>
@@ -94,17 +94,17 @@
         <div class="live-status-board">
           <div class="status-board-col">
             <div class="pdf-section-head">
-              <h2>قائمة المساهمين (تم الدفع ✅)</h2>
+              <h2 data-i18n="reportPaidTitle">قائمة المساهمين (تم الدفع ✅)</h2>
               <span class="status approved" id="paidListBadge">0</span>
             </div>
             <div class="table-wrap">
               <table class="compact-table">
                 <thead>
                   <tr>
-                    <th>العضو</th>
-                    <th>الفرع</th>
-                    <th class="amount-col" hidden>المبلغ</th>
-                    <th class="admin-col no-print" hidden>إجراء</th>
+                    <th data-i18n="reportColMember">العضو</th>
+                    <th data-i18n="reportColBranch">الفرع</th>
+                    <th class="amount-col" data-i18n="reportColAmount" hidden>المبلغ</th>
+                    <th class="admin-col no-print" data-i18n="action" hidden>إجراء</th>
                   </tr>
                 </thead>
                 <tbody id="paidMembersBody"></tbody>
@@ -114,17 +114,17 @@
 
           <div class="status-board-col">
             <div class="pdf-section-head">
-              <h2>قائمة الانتظار (لم يُدفع بعد ⏳)</h2>
+              <h2 data-i18n="reportWaitingTitle">قائمة الانتظار (لم يُدفع بعد ⏳)</h2>
               <span class="status" id="waitingListBadge">0</span>
             </div>
             <div class="table-wrap">
               <table class="compact-table">
                 <thead>
                   <tr>
-                    <th>العضو</th>
-                    <th>الفرع / الحالة</th>
-                    <th class="amount-col" hidden>المبلغ</th>
-                    <th class="admin-col no-print" hidden>إجراء</th>
+                    <th data-i18n="reportColMember">العضو</th>
+                    <th data-i18n="reportColBranchStatus">الفرع / الحالة</th>
+                    <th class="amount-col" data-i18n="reportColAmount" hidden>المبلغ</th>
+                    <th class="admin-col no-print" data-i18n="action" hidden>إجراء</th>
                   </tr>
                 </thead>
                 <tbody id="waitingMembersBody"></tbody>
@@ -136,13 +136,13 @@
 
       <section class="pdf-section" id="distributionsSection" hidden>
         <div class="pdf-section-head">
-          <h2>الأسر المستفيدة في هذه الدورة</h2>
+          <h2 data-i18n="reportDistributionsTitle">الأسر المستفيدة في هذه الدورة</h2>
         </div>
         <div id="distributionsList" class="badges-grid"></div>
       </section>
 
       <footer class="pdf-footer">
-        <p>فريق المسلم أخو المسلم — يُعرض في هذا التقرير حالة المساهمة والمجموع العام فقط حفاظًا على خصوصية الأعضاء.</p>
+        <p data-i18n="reportFooterNote">فريق المسلم أخو المسلم — يُعرض في هذا التقرير حالة المساهمة والمجموع العام فقط حفاظًا على خصوصية الأعضاء.</p>
       </footer>
     </article>
   </main>
