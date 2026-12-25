@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c2620">
+  <title>التقرير الشهري — فريق المسلم أخو المسلم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script defer src="/js/translations.js"></script>
+  <script defer src="/js/components.js"></script>
+  <script defer src="/js/app.js"></script>
+  <script defer src="/js/monthly-report.js"></script>
+</head>
+<body>
+  <mbt-header active="report" mode="dashboard"></mbt-header>
+
+  <main id="main-content" class="container dashboard">
+    <div class="report-toolbar no-print">
+      <div class="report-toolbar-group">
+        <label for="cycleSelect" style="margin:0">اختر الشهر:</label>
+        <select id="cycleSelect" style="width:auto;min-width:210px"></select>
+        <select id="displayCurrency" style="width:auto;min-width:130px" aria-label="عملة العرض">
+          <option value="TRY">TRY — ليرة تركية</option>
+          <option value="USD">USD — دولار</option>
+          <option value="SYP">SYP — ليرة سورية</option>
+        </select>
+      </div>
+      <div class="report-toolbar-group">
+        <label id="hideAmountsWrap" class="inline-check" hidden>
+          <input type="checkbox" id="hideAmountsToggle" checked>
+          <span>إخفاء المبالغ الفردية (نسخة الفريق)</span>
+        </label>
+        <button type="button" class="btn ghost small" id="editDistributedBtn" hidden>تعديل المبلغ المُرسل</button>
+        <button type="button" class="btn ghost small" id="copyWhatsappBtn">نسخ رسالة الواتساب</button>
+        <a class="btn ghost small" id="openWhatsappBtn" href="#" target="_blank" rel="noopener">فتح في واتساب</a>
+        <button type="button" class="btn dark small" id="printPdfBtn">حفظ / طباعة PDF</button>
+        <a class="btn small" href="/voting.html">بوابة التصويت</a>
+      </div>
+    </div>
+
+    <div id="reportMessage" hidden></div>
+
+    <!-- Printable Executive A4 Report Sheet -->
+    <article class="pdf-sheet" id="pdfSheet">
+      <header class="pdf-header">
+        <div class="pdf-brand">
+          <img src="/images/team-logo.webp" alt="شعار فريق المسلم أخو المسلم" width="68" height="68">
+          <div>
+            <p class="pdf-eyebrow">تقرير مالي شهري موثّق</p>
+            <h1 id="reportTitle">فريق المسلم أخو المسلم</h1>
+            <p id="reportMeta" class="pdf-sub">—</p>
+          </div>
+        </div>
+        <div class="pdf-rate-box" id="reportRatesBox">
+          <small>أسعار الصرف المعتمدة</small>
+          <strong id="reportRatesText" dir="ltr">—</strong>
+        </div>
+      </header>
+
+      <section class="pdf-kpis">
+        <div class="pdf-kpi">
+          <span>الرصيد المرحّل من الشهر السابق</span>
+          <strong id="kpiCarryover" dir="ltr">0</strong>
+        </div>
+        <div class="pdf-kpi pdf-kpi-highlight">
+          <span>المحصّل هذا الشهر</span>
+          <strong id="kpiCollected" dir="ltr">0</strong>
+          <small id="kpiCollectedAlt" dir="ltr"></small>
+        </div>
+        <div class="pdf-kpi">
+          <span>المُرسل للأسر هذا الشهر</span>
+          <strong id="kpiDistributed" dir="ltr">0</strong>
+        </div>
+        <div class="pdf-kpi pdf-kpi-gold">
+          <span>المتبقي للشهر القادم</span>
+          <strong id="kpiRemaining" dir="ltr">0</strong>
+        </div>
+      </section>
+
+      <section class="pdf-participation">
+        <div class="campaign-meta">
+          <strong id="participationHeadline">نسبة مساهمة الأعضاء: 0%</strong>
+          <span id="participationCounts">0 / 0 عضو</span>
+        </div>
+        <div class="campaign-progress" style="height:14px;margin-top:8px">
+          <span id="participationBar" style="width:0%"></span>
+        </div>
+      </section>
+
+      <section class="pdf-section" id="turkeyBranchSection">
+        <div class="pdf-section-head">
+          <h2>فرع تركيا</h2>
+          <span class="status approved" id="turkeyBranchBadge">0 / 0</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>اسم العضو</th>
+                <th>الحالة</th>
+                <th class="amount-col" hidden>المبلغ</th>
+                <th class="admin-col no-print" hidden>تسجيل سريع</th>
+              </tr>
+            </thead>
+            <tbody id="turkeyMembersBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="pdf-section" id="syriaBranchSection">
+        <div class="pdf-section-head">
+          <h2>فرع سوريا</h2>
+          <span class="status approved" id="syriaBranchBadge">0 / 0</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>اسم العضو</th>
+                <th>الحالة</th>
+                <th class="amount-col" hidden>المبلغ</th>
+                <th class="admin-col no-print" hidden>تسجيل سريع</th>
+              </tr>
+            </thead>
+            <tbody id="syriaMembersBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="pdf-section" id="distributionsSection" hidden>
+        <div class="pdf-section-head">
+          <h2>الأسر المستفيدة في هذه الدورة</h2>
+        </div>
+        <div id="distributionsList" class="badges-grid"></div>
+      </section>
+
+      <footer class="pdf-footer">
+        <p>فريق المسلم أخو المسلم — يُعرض في هذا التقرير حالة المساهمة والمجموع العام فقط حفاظًا على خصوصية الأعضاء.</p>
+      </footer>
+    </article>
+  </main>
+
+  <mbt-footer></mbt-footer>
+</body>
+</html>

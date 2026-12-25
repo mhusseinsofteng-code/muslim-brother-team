@@ -36,6 +36,7 @@ const userUiText = {
   ar: {
     donor: 'متبرع',
     team_member: 'عضو فريق',
+    supervisor: 'مشرف',
     admin: 'مدير',
     active: 'نشط',
     inactive: 'معطّل',
@@ -51,6 +52,7 @@ const userUiText = {
   tr: {
     donor: 'Bağışçı',
     team_member: 'Ekip üyesi',
+    supervisor: 'Denetmen / Süpervizör',
     admin: 'Yönetici',
     active: 'Aktif',
     inactive: 'Devre dışı',
@@ -66,6 +68,7 @@ const userUiText = {
   en: {
     donor: 'Donor',
     team_member: 'Team member',
+    supervisor: 'Supervisor',
     admin: 'Administrator',
     active: 'Active',
     inactive: 'Disabled',
@@ -217,7 +220,7 @@ async function loadUsers() {
         roleSelect.className = 'user-role-select';
         roleSelect.setAttribute('aria-label', `${user.full_name} role`);
 
-        [['donor', userText('donor')], ['team_member', userText('team_member')]].forEach(([value, label]) => {
+        [['donor', userText('donor')], ['team_member', userText('team_member')], ['supervisor', userText('supervisor')]].forEach(([value, label]) => {
           const option = document.createElement('option');
           option.value = value;
           option.textContent = label;
@@ -403,6 +406,8 @@ function editCampaign(c) {
   document.getElementById('campaignStatus').value = c.status;
   document.getElementById('campaignStart').value = (c.starts_at || '').slice(0, 10);
   document.getElementById('campaignEnd').value = (c.ends_at || '').slice(0, 10);
+  const famCheck = document.getElementById('campaignIsFamily');
+  if (famCheck) famCheck.checked = Boolean(c.is_family_campaign);
   document.getElementById('campaignSubmit').textContent = t('campaignSave');
   document.getElementById('campaignCancel').hidden = false;
   document.getElementById('campaignForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -578,7 +583,8 @@ document.addEventListener('DOMContentLoaded', () => {
         imageUrl: document.getElementById('campaignImage').value.trim() || null,
         status: document.getElementById('campaignStatus').value,
         startsAt: document.getElementById('campaignStart').value.trim() || null,
-        endsAt: document.getElementById('campaignEnd').value.trim() || null
+        endsAt: document.getElementById('campaignEnd').value.trim() || null,
+        isFamilyCampaign: Boolean(document.getElementById('campaignIsFamily')?.checked)
       };
 
       try {
@@ -628,4 +634,249 @@ document.addEventListener('DOMContentLoaded', () => {
       location.href = '/';
     });
   }
+});
+
+
+// ============================================================================
+// Team Operations: FX Rates, Families (auto-numbered), Cycles, Voting Rounds
+// ============================================================================
+async function loadFxRatesAdmin() {
+  const form = document.getElementById('fxRatesForm');
+  if (!form) return;
+  try {
+    const { rates } = await api('/api/team/rates');
+    document.getElementById('rateSypPerTry').value = rates.syp_per_try;
+    document.getElementById('rateTryPerUsd').value = rates.try_per_usd;
+    document.getElementById('rateUsdPerEur').value = rates.usd_per_eur;
+  } catch {}
+}
+
+let cachedAdminFamilies = [];
+
+async function loadRoundSelectors() {
+  try {
+    const [cyclesRes, campRes] = await Promise.all([
+      api('/api/team/cycles'),
+      api('/api/admin/campaigns')
+    ]);
+    const cycleSel = document.getElementById('roundCycleId');
+    if (cycleSel) {
+      cycleSel.innerHTML = '<option value="">بدون ربط</option>' +
+        (cyclesRes.cycles || []).map(c => `<option value="${c.id}">${escapeHtml(c.title)} (${escapeHtml(c.month_key)})</option>`).join('');
+    }
+    const campSel = document.getElementById('roundCampaignId');
+    if (campSel) {
+      const famCamps = (campRes.campaigns || []).filter(c => c.is_family_campaign || c.status === 'active');
+      campSel.innerHTML = '<option value="">جميع الأسر النشطة</option>' +
+        famCamps.map(c => `<option value="${c.id}">${escapeHtml(c.title)}</option>`).join('');
+    }
+  } catch {}
+}
+
+function editFamily(f) {
+  if (!f) return;
+  document.getElementById('familyEditId').value = f.id;
+  document.getElementById('famName').value = f.full_name || '';
+  document.getElementById('famRegion').value = f.region || '';
+  document.getElementById('famMembers').value = f.members_count ?? '';
+  document.getElementById('famStatus').value = f.status || 'active';
+  document.getElementById('famFinancial').value = f.financial_status || '';
+  document.getElementById('famFamily').value = f.family_status || '';
+  document.getElementById('famHealth').value = f.health_status || '';
+  document.getElementById('familySubmit').textContent = `حفظ تعديلات الأسرة #${String(f.family_number).padStart(2, '0')}`;
+  document.getElementById('familyCancel').hidden = false;
+  document.getElementById('familyForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function resetFamilyForm() {
+  document.getElementById('familyForm')?.reset();
+  const editId = document.getElementById('familyEditId');
+  if (editId) editId.value = '';
+  const submitBtn = document.getElementById('familySubmit');
+  if (submitBtn) submitBtn.textContent = 'إضافة الأسرة (ترقيم تلقائي)';
+  const cancelBtn = document.getElementById('familyCancel');
+  if (cancelBtn) cancelBtn.hidden = true;
+}
+
+async function loadFamiliesAdmin() {
+  const body = document.getElementById('familiesAdminBody');
+  if (!body) return;
+  try {
+    const { families } = await api('/api/team/families');
+    cachedAdminFamilies = families || [];
+    if (!cachedAdminFamilies.length) {
+      body.innerHTML = '<tr><td colspan="8" class="muted">لا توجد أسر مسجلة بعد.</td></tr>';
+      return;
+    }
+    body.innerHTML = cachedAdminFamilies.map(f => {
+      const num = String(f.family_number).padStart(2, '0');
+      const finFam = [f.financial_status, f.family_status].filter(Boolean).join(' • ') || '—';
+      const last = f.last_assisted_at ? new Date(f.last_assisted_at + 'Z').toLocaleDateString('ar') : '—';
+      return `<tr>
+        <td><strong>${num}</strong></td>
+        <td><strong>${escapeHtml(f.full_name)}</strong></td>
+        <td>${escapeHtml(f.region || '—')}</td>
+        <td>${f.members_count ?? '—'}</td>
+        <td>${escapeHtml(finFam)}</td>
+        <td>${escapeHtml(f.health_status || '—')}</td>
+        <td>${escapeHtml(last)}</td>
+        <td style="white-space:nowrap">
+          <button type="button" class="btn small dark" data-edit-family="${f.id}">تعديل</button>
+          <button type="button" class="btn small danger" data-delete-family="${f.id}">حذف</button>
+        </td>
+      </tr>`;
+    }).join('');
+  } catch (err) {
+    body.innerHTML = `<tr><td colspan="8" class="muted">${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadFxRatesAdmin();
+  loadFamiliesAdmin();
+  loadRoundSelectors();
+
+  document.getElementById('familyCancel')?.addEventListener('click', resetFamilyForm);
+
+  document.getElementById('fxRatesForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/team/rates', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          sypPerTry: document.getElementById('rateSypPerTry').value,
+          tryPerUsd: document.getElementById('rateTryPerUsd').value,
+          usdPerEur: document.getElementById('rateUsdPerEur').value
+        })
+      });
+      showMessage('message', 'تم تحديث أسعار الصرف المعتمدة بنجاح.', 'success');
+    } catch (err) {
+      showMessage('message', err.message, 'error');
+    }
+  });
+
+  document.getElementById('cycleForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/team/cycles', {
+        method: 'POST',
+        body: JSON.stringify({
+          monthKey: document.getElementById('cycleMonthKey').value.trim(),
+          title: document.getElementById('cycleTitle').value.trim(),
+          collectionDate: document.getElementById('cycleCollectionDate').value.trim(),
+          reportCurrency: document.getElementById('cycleCurrency').value
+        })
+      });
+      e.target.reset();
+      showMessage('message', 'تم إنشاء الدورة الشهرية مع ترحيل الرصيد تلقائيًا.', 'success');
+      loadRoundSelectors();
+    } catch (err) {
+      showMessage('message', err.message, 'error');
+    }
+  });
+
+  const updateRoundPreview = () => {
+    const budget = Number(document.getElementById('roundBudget')?.value || 0);
+    const perFam = Number(document.getElementById('roundPerFamily')?.value || 0);
+    const preview = document.getElementById('roundSeatsPreview');
+    if (!preview) return;
+    if (budget > 0 && perFam > 0) {
+      const seats = Math.max(1, Math.floor(budget / perFam));
+      preview.textContent = `سيصوّت الأعضاء لاختيار ${seats} أسر في هذه الجولة.`;
+    } else {
+      preview.textContent = '';
+    }
+  };
+  document.getElementById('roundBudget')?.addEventListener('input', updateRoundPreview);
+  document.getElementById('roundPerFamily')?.addEventListener('input', updateRoundPreview);
+
+  document.getElementById('votingRoundForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api('/api/team/voting/rounds', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: document.getElementById('roundTitle').value.trim(),
+          totalBudget: document.getElementById('roundBudget').value,
+          perFamily: document.getElementById('roundPerFamily').value,
+          currency: document.getElementById('roundCurrency').value,
+          cycleId: document.getElementById('roundCycleId')?.value || null,
+          campaignId: document.getElementById('roundCampaignId')?.value || null
+        })
+      });
+      e.target.reset();
+      updateRoundPreview();
+      showMessage('message', `تم فتح جولة التصويت لـ ${res.maxSelections} أسر بنجاح!`, 'success');
+    } catch (err) {
+      showMessage('message', err.message, 'error');
+    }
+  });
+
+  document.getElementById('teamMemberForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/team/members', {
+        method: 'POST',
+        body: JSON.stringify({
+          fullName: document.getElementById('newMemberName').value.trim(),
+          branch: document.getElementById('newMemberBranch').value
+        })
+      });
+      e.target.reset();
+      showMessage('message', 'تمت إضافة العضو إلى قائمة الفريق بنجاح.', 'success');
+    } catch (err) {
+      showMessage('message', err.message, 'error');
+    }
+  });
+
+  document.getElementById('familyForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const editId = document.getElementById('familyEditId')?.value;
+    const payload = {
+      fullName: document.getElementById('famName').value.trim(),
+      region: document.getElementById('famRegion').value.trim(),
+      membersCount: document.getElementById('famMembers').value,
+      status: document.getElementById('famStatus')?.value || 'active',
+      financialStatus: document.getElementById('famFinancial').value.trim(),
+      familyStatus: document.getElementById('famFamily').value.trim(),
+      healthStatus: document.getElementById('famHealth').value.trim()
+    };
+    try {
+      if (editId) {
+        await api(`/api/team/families/${editId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        showMessage('message', 'تم تحديث بيانات الأسرة بنجاح.', 'success');
+      } else {
+        const res = await api('/api/team/families', { method: 'POST', body: JSON.stringify(payload) });
+        showMessage('message', `تمت إضافة الأسرة بالرقم التلقائي #${String(res.family_number).padStart(2, '0')}.`, 'success');
+      }
+      resetFamilyForm();
+      loadFamiliesAdmin();
+    } catch (err) {
+      showMessage('message', err.message, 'error');
+    }
+  });
+
+  document.getElementById('familiesAdminBody')?.addEventListener('click', async (e) => {
+    const editBtn = e.target.closest('[data-edit-family]');
+    if (editBtn) {
+      const fam = cachedAdminFamilies.find(x => String(x.id) === editBtn.dataset.editFamily);
+      editFamily(fam);
+      return;
+    }
+    const delBtn = e.target.closest('[data-delete-family]');
+    if (!delBtn) return;
+    const ok = await mbtModal.confirm({
+      title: 'حذف الأسرة',
+      message: 'هل تريد حذف هذه الأسرة من السجل؟',
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      await api(`/api/team/families/${delBtn.dataset.deleteFamily}`, { method: 'DELETE' });
+      showMessage('message', 'تم حذف الأسرة من السجل.', 'success');
+      loadFamiliesAdmin();
+    } catch (err) {
+      showMessage('message', err.message, 'error');
+    }
+  });
 });

@@ -54,7 +54,8 @@ router.get('/summary', (req, res, next) => {
 router.get('/campaigns', (req, res, next) => {
   try {
     const campaigns = db.prepare(`
-      SELECT c.id, c.title, c.description, c.target_usd_minor, c.image_url, c.status, c.starts_at, c.ends_at,
+      SELECT c.id, c.title, c.description, c.target_usd_minor, c.image_url, c.status,
+        c.starts_at, c.ends_at, c.is_family_campaign,
         COALESCE(SUM(CASE WHEN d.status = 'approved' THEN d.amount_usd_minor ELSE 0 END), 0) AS raised_usd_minor,
         COUNT(d.id) AS donation_count
       FROM campaigns c LEFT JOIN donations d ON d.campaign_id = c.id
@@ -68,9 +69,10 @@ router.get('/campaigns', (req, res, next) => {
 
 router.post('/campaigns', (req, res, next) => {
   try {
-    const { title, description, targetUsd, imageUrl, status, startsAt, endsAt } = req.body;
+    const { title, description, targetUsd, imageUrl, status, startsAt, endsAt, isFamilyCampaign } = req.body;
     const target = Number(targetUsd);
     const safeStatus = status || 'draft';
+    const familyFlag = isFamilyCampaign ? 1 : 0;
 
     if (
       typeof title !== 'string' || !title.trim() || title.trim().length > 120 ||
@@ -85,8 +87,8 @@ router.post('/campaigns', (req, res, next) => {
     }
 
     const result = db.prepare(
-      'INSERT INTO campaigns(title,description,target_usd_minor,image_url,status,starts_at,ends_at) VALUES(?,?,?,?,?,?,?)'
-    ).run(title.trim(), description.trim(), Math.round(target * 100), imageUrl || null, safeStatus, startsAt || null, endsAt || null);
+      'INSERT INTO campaigns(title,description,target_usd_minor,image_url,status,starts_at,ends_at,is_family_campaign) VALUES(?,?,?,?,?,?,?,?)'
+    ).run(title.trim(), description.trim(), Math.round(target * 100), imageUrl || null, safeStatus, startsAt || null, endsAt || null, familyFlag);
 
     res.status(201).json({ id: result.lastInsertRowid });
   } catch (error) {
@@ -102,11 +104,12 @@ router.patch('/campaigns/:id', (req, res, next) => {
       return res.status(404).json({ error: 'الحملة غير موجودة.' });
     }
 
-    const { title, description, targetUsd, imageUrl, status, startsAt, endsAt } = req.body;
+    const { title, description, targetUsd, imageUrl, status, startsAt, endsAt, isFamilyCampaign } = req.body;
     const nextTitle = title ?? current.title;
     const nextDescription = description ?? current.description;
     const target = targetUsd == null ? current.target_usd_minor / 100 : Number(targetUsd);
     const nextStatus = status ?? current.status;
+    const nextFamilyFlag = isFamilyCampaign === undefined ? current.is_family_campaign : (isFamilyCampaign ? 1 : 0);
 
     if (
       typeof nextTitle !== 'string' || !nextTitle.trim() || nextTitle.length > 120 ||
@@ -122,7 +125,7 @@ router.patch('/campaigns/:id', (req, res, next) => {
     }
 
     db.prepare(
-      "UPDATE campaigns SET title=?,description=?,target_usd_minor=?,image_url=?,status=?,starts_at=?,ends_at=?,updated_at=datetime('now') WHERE id=?"
+      "UPDATE campaigns SET title=?,description=?,target_usd_minor=?,image_url=?,status=?,starts_at=?,ends_at=?,is_family_campaign=?,updated_at=datetime('now') WHERE id=?"
     ).run(
       nextTitle.trim(),
       nextDescription.trim(),
@@ -131,6 +134,7 @@ router.patch('/campaigns/:id', (req, res, next) => {
       nextStatus,
       startsAt === undefined ? current.starts_at : startsAt || null,
       endsAt === undefined ? current.ends_at : endsAt || null,
+      nextFamilyFlag,
       id
     );
     res.json({ ok: true });
@@ -291,7 +295,7 @@ router.patch('/users/:id/role', (req, res, next) => {
   try {
     const userId = Number(req.params.id);
     const { role } = req.body;
-    if (!Number.isInteger(userId) || !['donor', 'team_member'].includes(role)) {
+    if (!Number.isInteger(userId) || !['donor', 'team_member', 'supervisor'].includes(role)) {
       return res.status(400).json({ error: 'الدور المطلوب غير صالح.' });
     }
     const exists = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
@@ -303,11 +307,12 @@ router.patch('/users/:id/role', (req, res, next) => {
     const donorRoleId = db.prepare("SELECT id FROM roles WHERE name = 'donor'").get()?.id;
     const adminRoleId = db.prepare("SELECT id FROM roles WHERE name = 'admin'").get()?.id;
     const teamRoleId = db.prepare("SELECT id FROM roles WHERE name = 'team_member'").get()?.id;
+    const supervisorRoleId = db.prepare("SELECT id FROM roles WHERE name = 'supervisor'").get()?.id;
 
     const updateRoles = db.transaction(() => {
       const isAdmin = db.prepare('SELECT 1 FROM user_roles WHERE user_id = ? AND role_id = ?').get(userId, adminRoleId);
       if (isAdmin) return false;
-      db.prepare('DELETE FROM user_roles WHERE user_id = ? AND role_id IN (?, ?)').run(userId, donorRoleId, teamRoleId);
+      db.prepare('DELETE FROM user_roles WHERE user_id = ? AND role_id IN (?, ?, ?)').run(userId, donorRoleId, teamRoleId, supervisorRoleId);
       db.prepare('INSERT INTO user_roles(user_id, role_id) VALUES (?, ?)').run(userId, roleId);
       return true;
     });

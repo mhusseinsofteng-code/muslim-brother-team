@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c2620">
+  <title>تصويت أعضاء الفريق — فريق المسلم أخو المسلم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script defer src="/js/translations.js"></script>
+  <script defer src="/js/components.js"></script>
+  <script defer src="/js/app.js"></script>
+  <script defer src="/js/voting.js"></script>
+</head>
+<body>
+  <mbt-header active="voting" mode="dashboard"></mbt-header>
+
+  <main id="main-content" class="container dashboard">
+    <section class="dashboard-identity">
+      <div class="dashboard-logo-frame">
+        <img src="/images/team-logo.webp" class="dashboard-team-logo" alt="شعار فريق المسلم أخو المسلم" width="80" height="80">
+      </div>
+      <div class="dashboard-identity-copy">
+        <h1>بوابة التصويت الشهري للأسر</h1>
+        <p class="muted">مساحة خاصة بأعضاء الفريق والمشرفين لاختيار الأسر الأكثر احتياجًا بكل سرية وعدالة.</p>
+      </div>
+      <div class="profile-hero-actions">
+        <a class="btn dark small" href="/monthly-report.html">التقرير الشهري (PDF)</a>
+      </div>
+    </section>
+
+    <div id="votingMessage" hidden></div>
+
+    <div id="votingRoundsHost">
+      <p class="muted">جارٍ تحميل جولات التصويت...</p>
+    </div>
+  </main>
+
+  <mbt-footer></mbt-footer>
+</body>
+</html>

@@ -1,8 +1,5 @@
 const db = require('../db');
 
-/**
- * Loads user profile, roles, and active flag from SQLite.
- */
 function getUser(userId) {
   return db.prepare(`
     SELECT u.id, u.full_name, u.email, u.is_active,
@@ -15,14 +12,24 @@ function getUser(userId) {
   `).get(userId);
 }
 
-function isAdminUser(user) {
-  return Boolean(user?.roles?.split(',').includes('admin'));
+function getRolesList(user) {
+  return (user?.roles || '').split(',').filter(Boolean);
 }
 
-/**
- * Ensures the caller has a valid session AND an active account.
- * Immediately invalidates the session if an administrator deactivated the account.
- */
+function isAdminUser(user) {
+  return getRolesList(user).includes('admin');
+}
+
+function isSupervisorOrAdmin(user) {
+  const roles = getRolesList(user);
+  return roles.includes('admin') || roles.includes('supervisor');
+}
+
+function isTeamStaff(user) {
+  const roles = getRolesList(user);
+  return roles.includes('admin') || roles.includes('supervisor') || roles.includes('team_member');
+}
+
 function requireAuth(req, res, next) {
   if (!req.session?.userId) {
     return res.status(401).json({ error: 'يجب تسجيل الدخول أولاً.' });
@@ -50,11 +57,21 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-/**
- * Protects static HTML dashboard pages so unauthenticated visitors are redirected
- * before the page skeleton is served.
- */
-function requirePageAuth({ adminOnly = false } = {}) {
+function requireSupervisor(req, res, next) {
+  if (!isSupervisorOrAdmin(req.user)) {
+    return res.status(403).json({ error: 'هذه الصلاحية متاحة للمشرفين والإدارة فقط.' });
+  }
+  next();
+}
+
+function requireTeamMember(req, res, next) {
+  if (!isTeamStaff(req.user)) {
+    return res.status(403).json({ error: 'هذه الصفحة متاحة لأعضاء الفريق والمشرفين فقط.' });
+  }
+  next();
+}
+
+function requirePageAuth({ adminOnly = false, teamOnly = false } = {}) {
   return (req, res, next) => {
     if (!req.session?.userId) {
       return res.redirect('/login.html');
@@ -67,8 +84,22 @@ function requirePageAuth({ adminOnly = false } = {}) {
     if (adminOnly && !isAdminUser(user)) {
       return res.redirect('/donor.html');
     }
+    if (teamOnly && !isTeamStaff(user)) {
+      return res.redirect('/donor.html');
+    }
     next();
   };
 }
 
-module.exports = { getUser, isAdminUser, requireAuth, requireAdmin, requirePageAuth };
+module.exports = {
+  getUser,
+  getRolesList,
+  isAdminUser,
+  isSupervisorOrAdmin,
+  isTeamStaff,
+  requireAuth,
+  requireAdmin,
+  requireSupervisor,
+  requireTeamMember,
+  requirePageAuth
+};

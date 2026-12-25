@@ -7,6 +7,15 @@ function buildForwardQuery() {
   return qs ? `?${qs}` : '';
 }
 
+function getDefaultPortalForUser(user, forwardQuery) {
+  const roles = (user?.roles || '').split(',').filter(Boolean);
+  if (roles.includes('admin')) return '/admin.html';
+  if (!forwardQuery && (roles.includes('team_member') || roles.includes('supervisor'))) {
+    return '/voting.html';
+  }
+  return '/donor.html' + forwardQuery;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   const forwardQuery = buildForwardQuery();
 
@@ -14,8 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (typeof window.getSessionUser === 'function') {
     const existing = await window.getSessionUser();
     if (existing) {
-      const isAdmin = (existing.roles || '').split(',').includes('admin');
-      location.replace(isAdmin ? '/admin.html' : ('/donor.html' + forwardQuery));
+      location.replace(getDefaultPortalForUser(existing, forwardQuery));
       return;
     }
   }
@@ -61,9 +69,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             password: document.getElementById('password').value
           })
         });
-        location.href = result.user.roles?.split(',').includes('admin')
-          ? '/admin.html'
-          : ('/donor.html' + forwardQuery);
+        location.href = getDefaultPortalForUser(result.user, forwardQuery);
       } catch (err) {
         showMessage('message', err.message, 'error');
         setSubmitting(login, false);

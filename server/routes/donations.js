@@ -5,7 +5,7 @@ const { convertMinorToUsd } = require('../services/fx');
 
 const router = express.Router();
 
-const ALLOWED_CURRENCIES = ['TRY', 'USD', 'EUR'];
+const ALLOWED_CURRENCIES = ['TRY', 'SYP', 'USD', 'EUR'];
 const ALLOWED_METHODS = ['bank_transfer', 'cash', 'other'];
 
 router.post('/donations', requireAuth, async (req, res, next) => {

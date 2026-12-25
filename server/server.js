@@ -11,6 +11,7 @@ const authRoutes = require('./routes/auth');
 const publicRoutes = require('./routes/public');
 const donationRoutes = require('./routes/donations');
 const adminRoutes = require('./routes/admin');
+const teamRoutes = require('./routes/team');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -49,9 +50,11 @@ app.use(session({
   }
 }));
 
-// Protect dashboard & profile HTML skeletons before static file middleware serves them.
+// Protect dashboard, profile & team-only HTML skeletons before static file middleware serves them.
 app.get('/donor.html', requirePageAuth());
 app.get('/profile.html', requirePageAuth());
+app.get('/voting.html', requirePageAuth({ teamOnly: true }));
+app.get('/monthly-report.html', requirePageAuth({ teamOnly: true }));
 app.get('/admin.html', requirePageAuth({ adminOnly: true }));
 
 app.use(express.static(publicDir));
@@ -62,6 +65,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api', publicRoutes);
 app.use('/api', donationRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/team', teamRoutes);
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'API endpoint not found' });

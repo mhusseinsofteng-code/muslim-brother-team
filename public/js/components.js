@@ -224,17 +224,19 @@
         });
       }
 
-      if (mode === 'public') {
-        this.hydrateSessionActions();
+      if (mode === 'public' || mode === 'dashboard') {
+        this.hydrateSessionActions(mode);
       }
     }
 
-    async hydrateSessionActions() {
+    async hydrateSessionActions(mode = 'public') {
       try {
         const user = await window.getSessionUser();
         if (!user) return;
 
-        const isAdmin = (user.roles || '').split(',').includes('admin');
+        const roles = (user.roles || '').split(',');
+        const isAdmin = roles.includes('admin');
+        const isStaff = isAdmin || roles.includes('supervisor') || roles.includes('team_member');
         const portalHref = isAdmin ? '/admin.html' : '/donor.html';
         const slot = this.querySelector('#navSessionSlot');
         if (!slot) return;
@@ -244,9 +246,11 @@
         const labelLogout = typeof t === 'function' ? t('logout') : 'تسجيل الخروج';
 
         slot.innerHTML = `
+          ${isStaff ? `<a class="btn small secondary" href="/voting.html">التصويت</a>` : ''}
+          ${isStaff ? `<a class="btn small secondary" href="/monthly-report.html">التقرير</a>` : ''}
           <a class="btn small secondary" href="/profile.html" data-i18n="myProfile">${labelProfile}</a>
           <a class="btn small" href="${portalHref}" data-i18n="myPortal">${labelPortal}</a>
-          <button type="button" class="nav-logout" id="navPublicLogout" data-i18n="logout">${labelLogout}</button>
+          <button type="button" class="nav-logout" id="${mode === 'dashboard' ? 'logout' : 'navPublicLogout'}" data-i18n="logout">${labelLogout}</button>
         `;
 
         // Also update any Hero/CTA login links on the page to point directly to the portal!
@@ -256,7 +260,7 @@
           link.dataset.i18n = 'myPortal';
         });
 
-        const logoutBtn = slot.querySelector('#navPublicLogout');
+        const logoutBtn = slot.querySelector('.nav-logout');
         if (logoutBtn) {
           logoutBtn.addEventListener('click', async () => {
             await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });

@@ -74,6 +74,99 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS exchange_rates (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  syp_per_try REAL NOT NULL DEFAULT 370,
+  try_per_usd REAL NOT NULL DEFAULT 35.5,
+  usd_per_eur REAL NOT NULL DEFAULT 1.08,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+INSERT OR IGNORE INTO exchange_rates(id) VALUES (1);
+
+CREATE TABLE IF NOT EXISTS team_members (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  full_name TEXT NOT NULL,
+  branch TEXT NOT NULL DEFAULT 'turkey' CHECK (branch IN ('turkey', 'syria', 'other')),
+  user_id INTEGER REFERENCES users(id),
+  is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS families (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  family_number INTEGER NOT NULL UNIQUE,
+  full_name TEXT NOT NULL,
+  region TEXT,
+  members_count INTEGER,
+  financial_status TEXT,
+  family_status TEXT,
+  health_status TEXT,
+  notes TEXT,
+  campaign_id INTEGER REFERENCES campaigns(id),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused', 'graduated')),
+  last_assisted_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS monthly_cycles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  month_key TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  report_currency TEXT NOT NULL DEFAULT 'TRY' CHECK (report_currency IN ('TRY', 'USD', 'SYP', 'EUR')),
+  collection_date TEXT,
+  carryover_in_try_minor INTEGER NOT NULL DEFAULT 0,
+  distributed_try_minor INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS monthly_contributions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  cycle_id INTEGER NOT NULL REFERENCES monthly_cycles(id) ON DELETE CASCADE,
+  member_id INTEGER NOT NULL REFERENCES team_members(id) ON DELETE CASCADE,
+  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+  currency TEXT NOT NULL CHECK (currency IN ('TRY', 'SYP', 'USD', 'EUR')),
+  amount_try_minor INTEGER NOT NULL,
+  amount_usd_minor INTEGER NOT NULL,
+  paid_at TEXT NOT NULL DEFAULT (datetime('now')),
+  note TEXT,
+  recorded_by INTEGER REFERENCES users(id),
+  UNIQUE (cycle_id, member_id)
+);
+
+CREATE TABLE IF NOT EXISTS voting_rounds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  cycle_id INTEGER REFERENCES monthly_cycles(id),
+  campaign_id INTEGER REFERENCES campaigns(id),
+  title TEXT NOT NULL,
+  total_budget_minor INTEGER NOT NULL CHECK (total_budget_minor > 0),
+  per_family_minor INTEGER NOT NULL CHECK (per_family_minor > 0),
+  currency TEXT NOT NULL DEFAULT 'TRY' CHECK (currency IN ('TRY', 'USD', 'SYP', 'EUR')),
+  max_selections INTEGER NOT NULL CHECK (max_selections > 0),
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed', 'distributed')),
+  closes_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS round_votes (
+  round_id INTEGER NOT NULL REFERENCES voting_rounds(id) ON DELETE CASCADE,
+  voter_user_id INTEGER NOT NULL REFERENCES users(id),
+  family_id INTEGER NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (round_id, voter_user_id, family_id)
+);
+
+CREATE TABLE IF NOT EXISTS aid_distributions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  round_id INTEGER REFERENCES voting_rounds(id),
+  family_id INTEGER NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+  currency TEXT NOT NULL DEFAULT 'TRY',
+  distributed_at TEXT NOT NULL DEFAULT (datetime('now')),
+  recorded_by INTEGER REFERENCES users(id)
+);
 `);
 // Financial conversion fields: the applied USD rate is frozen at approval time.
 const donationColumns = db.prepare('PRAGMA table_info(donations)').all().map((column) => column.name);
@@ -93,7 +186,12 @@ const userColumns = db.prepare('PRAGMA table_info(users)').all().map((column) =>
 if (!userColumns.includes('is_active')) {
     db.exec("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))");
 }
-db.prepare("INSERT OR IGNORE INTO roles(name) VALUES ('donor'), ('admin'), ('team_member')").run();
+// Campaign family-dedicated flag migration
+const campaignColumns = db.prepare('PRAGMA table_info(campaigns)').all().map((column) => column.name);
+if (!campaignColumns.includes('is_family_campaign')) {
+    db.exec('ALTER TABLE campaigns ADD COLUMN is_family_campaign INTEGER NOT NULL DEFAULT 0 CHECK (is_family_campaign IN (0, 1))');
+}
+db.prepare("INSERT OR IGNORE INTO roles(name) VALUES ('donor'), ('admin'), ('team_member'), ('supervisor')").run();
 
 // Optional production bootstrap for free-tier cloud hosts (e.g. Render.com without interactive shell):
 // Set ADMIN_EMAIL and ADMIN_PASSWORD (min 12 chars) in environment variables to provision an admin safely.
